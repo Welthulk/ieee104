@@ -16,3 +16,4 @@ fuzz/corpus_paths/
 
 # Gebaute Testgegenstelle (testgegenstelle/LIESMICH.md) gehört ins Repo
 !testgegenstelle/lib60870-C/build/
+fuzz/corpus_station/

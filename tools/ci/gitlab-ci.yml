@@ -43,8 +43,9 @@ fuzz:
     - cmake --preset fuzz
     - cmake --build --preset fuzz
     - tools/make_fuzz_seeds.sh
-    - mkdir -p fuzz/corpus_apci fuzz/corpus_session fuzz/corpus_paths
+    - mkdir -p fuzz/corpus_apci fuzz/corpus_session fuzz/corpus_paths fuzz/corpus_station
     - ./build/fuzz/fuzz_codec -max_total_time=60 fuzz/corpus
     - ./build/fuzz/fuzz_apci -max_total_time=60 fuzz/corpus_apci
     - ./build/fuzz/fuzz_session -max_total_time=60 fuzz/corpus_session
     - ./build/fuzz/fuzz_paths -max_total_time=60 fuzz/corpus_paths
+    - ./build/fuzz/fuzz_station -max_total_time=60 fuzz/corpus_station

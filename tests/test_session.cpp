@@ -735,3 +735,27 @@ TEST(ServerSession, AnswerQueueIsBounded) {
     EXPECT_LE(f.session.queued(), ServerSession::kQueueLimit);
     EXPECT_GE(f.session.queued(), ServerSession::kQueueLimit - 1U);
 }
+
+// Rule (E13, found by fuzz_station): a request with several objects and a
+// cause that is no request (here 63) is answered with cause 45, not mirrored.
+TEST(ServerSession, SeveralObjectsWithUnknownCause) {
+    codec::InformationObject a{};
+    a.ioa = 100;
+    codec::InformationObject b = a;
+    b.ioa = 200;
+    const std::array<codec::InformationObject, 2> two{a, b};
+    codec::AsduHeader h{};
+    h.type_id = 45;
+    h.cause = 63;
+    h.common_address = 1;
+    std::array<std::uint8_t, codec::kMaxAsduLength> buf{};
+    std::size_t n = 0;
+    ASSERT_EQ(codec::encode_asdu(h, two.data(), two.size(), codec::kIec104Profile, buf.data(),
+                                 buf.size(), n),
+              IEC104_OK);
+    Fixture f;
+    const auto answers = f.run({buf.begin(), buf.begin() + static_cast<long>(n)});
+    ASSERT_EQ(answers.size(), 1U);
+    EXPECT_EQ(answers[0].header.cause, 45U);
+    EXPECT_TRUE(answers[0].header.negative);
+}

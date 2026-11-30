@@ -190,11 +190,15 @@ bool ServerSession::single_object(const codec::AsduHeader& header, const codec::
     if (d.object_count == 1U && !header.sequence) {
         return true;
     }
-    std::uint8_t cause = header.cause;
-    if (cause == kCotActivation) {
+    // Confirmation of the request's cause; a cause that is no request of a
+    // control direction ASDU is answered as unknown cause (45), never mirrored.
+    std::uint8_t cause = kCotUnknownCause;
+    if (header.cause == kCotActivation) {
         cause = kCotActivationCon;
-    } else if (cause == kCotDeactivation) {
+    } else if (header.cause == kCotDeactivation) {
         cause = kCotDeactivationCon;
+    } else if (header.cause == kCotRequest) {
+        cause = kCotRequest;
     }
     answer(asdu, length, cause, true);
     return false;

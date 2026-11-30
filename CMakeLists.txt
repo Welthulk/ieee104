@@ -311,6 +311,12 @@ if(IEC104_BUILD_FUZZERS)
     target_link_options(fuzz_apci PRIVATE -fsanitize=fuzzer)
     iec104_set_warnings(fuzz_apci FALSE)
 
+    add_executable(fuzz_station fuzz/fuzz_station.cpp)
+    target_include_directories(fuzz_station PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_link_libraries(fuzz_station PRIVATE iec104_objects)
+    target_link_options(fuzz_station PRIVATE -fsanitize=fuzzer)
+    iec104_set_warnings(fuzz_station FALSE)
+
     add_executable(fuzz_paths fuzz/fuzz_paths.cpp)
     target_include_directories(fuzz_paths PRIVATE ${PROJECT_SOURCE_DIR}/src)
     target_link_libraries(fuzz_paths PRIVATE iec104_objects)
