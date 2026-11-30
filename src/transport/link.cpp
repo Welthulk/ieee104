@@ -36,7 +36,8 @@ iec104_status Link::init_accepted(std::uint32_t id, const apci::ApciConfig& conf
 }
 
 iec104_status Link::init_connecting(std::uint32_t id, const apci::ApciConfig& config, Socket socket,
-                                    apci::TimeMs now, std::shared_ptr<TlsContext> tls) noexcept {
+                                    apci::TimeMs now, std::shared_ptr<TlsContext> tls,
+                                    std::string connect_name) noexcept {
     const iec104_status st = conn_.init(config);
     if (st != IEC104_OK) {
         return st;
@@ -44,6 +45,7 @@ iec104_status Link::init_connecting(std::uint32_t id, const apci::ApciConfig& co
     id_ = id;
     socket_ = std::move(socket);
     tls_context_ = std::move(tls);
+    connect_name_ = std::move(connect_name);
     phase_ = Phase::Connecting;
     // t0: time-out of connection establishment (docs/05, interoperability
     // list), including the TLS handshake (E9).
@@ -57,7 +59,7 @@ iec104_status Link::start_tls_or_open(apci::TimeMs now) noexcept {
         return conn_.open(now);
     }
     phase_ = Phase::Handshaking;
-    return tls_context_->create_session(socket_, tls_);
+    return tls_context_->create_session(socket_, connect_name_, tls_);
 }
 
 void Link::close() noexcept {

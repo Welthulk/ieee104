@@ -155,9 +155,13 @@ class TlsContext {
      * @brief Creates the TLS session of a new connection.
      *
      * The socket stays owned by the caller and must outlive the session.
+     * @param connect_name Client: the name or address the connection was made
+     *        to. Without peer_name and peer_fingerprint in the settings, the
+     *        server certificate must match it (peer_name "*" turns that off).
+     *        Server: "".
      * @return IEC104_OK; IEC104_ERR_INTERNAL if the backend fails.
      */
-    virtual iec104_status create_session(const Socket& socket,
+    virtual iec104_status create_session(const Socket& socket, const std::string& connect_name,
                                          std::unique_ptr<TlsSession>& out) noexcept = 0;
 
     /** @brief Interval of the key renewal by this side, 0 = none. */

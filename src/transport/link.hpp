@@ -103,11 +103,12 @@ class Link {
     /**
      * @brief Sets up a link for a socket with a connect in progress (client side).
      * @param tls TLS context of the client, NULL for plain TCP.
+     * @param connect_name Host the connection was made to (expected TLS peer by default).
      * @return Status of apci::Connection::init().
      */
     iec104_status init_connecting(std::uint32_t id, const apci::ApciConfig& config, Socket socket,
-                                  apci::TimeMs now,
-                                  std::shared_ptr<TlsContext> tls = nullptr) noexcept;
+                                  apci::TimeMs now, std::shared_ptr<TlsContext> tls = nullptr,
+                                  std::string connect_name = {}) noexcept;
 
     /** @brief Events for poll(): depend on the phase and on what TLS waits for. */
     [[nodiscard]] short poll_events() const noexcept;
@@ -193,6 +194,7 @@ class Link {
     apci::TimeMs setup_deadline_{0}; // end of connect and handshake (t0)
     // TLS: the context outlives the session (declared first, destroyed last).
     std::shared_ptr<TlsContext> tls_context_;
+    std::string connect_name_; // client: name the connection was made to (TLS name check)
     std::unique_ptr<TlsSession> tls_;
     apci::TimeMs next_renewal_{apci::kNoDeadline};
     std::uint32_t handshakes_seen_{0}; // TLS 1.2: completed handshakes already reported

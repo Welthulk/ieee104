@@ -260,7 +260,9 @@ typedef struct iec104_tls_config {
     char private_key_file[IEC104_TLS_PATH_SIZE]; /**< Private key of the own certificate. */
     char key_password[128];                      /**< Password of an encrypted key, "" = none. */
     char crl_file[IEC104_TLS_PATH_SIZE];         /**< Revocation lists, "" = no CRL check. */
-    /** Expected DNS name or IP address in the peer certificate, "" = no name check. */
+    /** Expected DNS name or IP address in the peer certificate. "" = server: no
+     *  name check; client: the host given to connect (unless peer_fingerprint is
+     *  set). "*" = no name check (explicitly). */
     char peer_name[256];
     /** Expected SHA-256 fingerprint of the peer certificate (hex, colons optional), "" = any. */
     char peer_fingerprint[128];

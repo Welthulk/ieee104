@@ -623,3 +623,19 @@ TEST(ConfigFile, SecondsIndependentOfLocale) {
     EXPECT_EQ(st, IEC104_OK);
     EXPECT_EQ(c.link.t3_ms, 1500U);
 }
+
+// Rule: iec104_config_load() never indexes with the counts of the caller's
+// struct beyond their maximum (review C3: stack write out of bounds).
+TEST(ConfigFile, CountsOfCallerAreBounded) {
+    const std::string path = write_file("counts.conf", "group = *\n");
+    iec104_config c{};
+    iec104_config_init(&c);
+    c.group_count = 9999; // as in a struct that was never initialised
+    c.path_count = 9999;
+    EXPECT_EQ(iec104_config_load(path.c_str(), &c, nullptr), IEC104_ERR_OUT_OF_RANGE);
+    c.group_count = 9999;
+    const std::string empty = write_file("empty.conf", "# nothing\n");
+    EXPECT_EQ(iec104_config_load(empty.c_str(), &c, nullptr), IEC104_OK);
+    EXPECT_EQ(c.group_count, static_cast<uint32_t>(IEC104_CONFIG_MAX_GROUPS));
+    EXPECT_EQ(c.path_count, static_cast<uint32_t>(IEC104_MAX_PATHS));
+}

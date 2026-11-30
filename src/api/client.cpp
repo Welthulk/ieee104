@@ -463,7 +463,8 @@ struct iec104_client : api::CallbackSink {
         }
         auto link = std::make_unique<transport::Link>();
         if (st == IEC104_OK) {
-            st = link->init_connecting(id, config, std::move(s), now, slot.tls);
+            st = link->init_connecting(id, config, std::move(s), now, slot.tls,
+                                       text_of(slot.address.host));
         }
         if (st != IEC104_OK) {
             logger().write(IEC104_LOG_WARNING, id,
@@ -753,7 +754,7 @@ iec104_status iec104_client_connect(iec104_client* client, const char* host,
     }
     auto link = std::make_unique<transport::Link>();
     const iec104_status init = link->init_connecting(kClientLinkId, client->config, std::move(s),
-                                                     transport::monotonic_ms(), client->tls);
+                                                     transport::monotonic_ms(), client->tls, host);
     if (init != IEC104_OK) {
         return init;
     }

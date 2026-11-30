@@ -46,6 +46,9 @@ namespace iec104::transport {
 
 namespace {
 
+// peer_name "*": no check of the peer name (explicitly, see TlsContext::create_session()).
+const std::string kNoNameCheck = "*";
+
 constexpr const char* kDefaultCipherList =
     "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:"
     "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:"
@@ -190,6 +193,13 @@ class OpenSslSession final : public TlsSession {
             }
         }
         return true;
+    }
+
+    /** @brief The peer certificate must match @p name (DNS name or IP address). */
+    bool expect_peer(const std::string& name) noexcept {
+        X509_VERIFY_PARAM* param = SSL_get0_param(ssl_.get());
+        return is_ip_address(name) ? X509_VERIFY_PARAM_set1_ip_asc(param, name.c_str()) == 1
+                                   : X509_VERIFY_PARAM_set1_host(param, name.c_str(), 0) == 1;
     }
 
     /** @brief Offers @p session of an earlier connection for resumption (client). */
@@ -454,12 +464,20 @@ class OpenSslContext final : public TlsContext {
         return st;
     }
 
-    iec104_status create_session(const Socket& socket,
+    iec104_status create_session(const Socket& socket, const std::string& connect_name,
                                  std::unique_ptr<TlsSession>& out) noexcept override {
         auto session =
             std::make_unique<OpenSslSession>(socket.fd(), settings_.renegotiation,
                                              normalize_fingerprint(settings_.peer_fingerprint));
-        if (!session->init(ctx_.get(), role_, settings_.peer_name)) {
+        // Client without its own expected name or pin: the certificate must
+        // name the station the connection was made to (not just any station of
+        // the same CA). peer_name "*" turns the name check off explicitly.
+        const bool own_check = !settings_.peer_name.empty() || !settings_.peer_fingerprint.empty();
+        const bool by_connect = role_ == TlsRole::Client && settings_.verify_peer && !own_check &&
+                                !connect_name.empty();
+        const std::string& name = by_connect ? connect_name : settings_.peer_name;
+        if (!session->init(ctx_.get(), role_, name == kNoNameCheck ? std::string() : name) ||
+            (by_connect && !session->expect_peer(connect_name))) {
             ERR_clear_error();
             return IEC104_ERR_INTERNAL;
         }
@@ -569,6 +587,21 @@ class OpenSslContext final : public TlsContext {
 
     iec104_status set_verification(std::string& error) {
         SSL_CTX* c = ctx_.get();
+        // A pin is checked in every mode, also without CA verification (a
+        // self-signed station certificate): a pin that cannot be read must
+        // never mean "no pin".
+        if (!settings_.peer_fingerprint.empty() &&
+            normalize_fingerprint(settings_.peer_fingerprint).empty()) {
+            error = "peer fingerprint is not a SHA-256 value in hex";
+            return IEC104_ERR_INVALID_ARGUMENT;
+        }
+        if (!settings_.verify_peer && role_ == TlsRole::Server &&
+            !settings_.peer_fingerprint.empty()) {
+            // Without verification the server requests no client certificate,
+            // so the pin could never match.
+            error = "a peer fingerprint on a server needs verify_peer = 1";
+            return IEC104_ERR_INVALID_ARGUMENT;
+        }
         if (!settings_.verify_peer) {
             SSL_CTX_set_verify(c, SSL_VERIFY_NONE, nullptr);
             return IEC104_OK;
@@ -592,7 +625,7 @@ class OpenSslContext final : public TlsContext {
             // Every certificate of the chain is checked against a CRL of its issuer.
             (void)X509_STORE_set_flags(store, X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL);
         }
-        if (!settings_.peer_name.empty()) {
+        if (!settings_.peer_name.empty() && settings_.peer_name != kNoNameCheck) {
             X509_VERIFY_PARAM* param = SSL_CTX_get0_param(c);
             const bool ok =
                 OpenSslSession::is_ip_address(settings_.peer_name)
@@ -602,11 +635,6 @@ class OpenSslContext final : public TlsContext {
                 error = "invalid peer name \"" + settings_.peer_name + "\"";
                 return IEC104_ERR_INVALID_ARGUMENT;
             }
-        }
-        if (!settings_.peer_fingerprint.empty() &&
-            normalize_fingerprint(settings_.peer_fingerprint).empty()) {
-            error = "peer fingerprint is not a SHA-256 value in hex";
-            return IEC104_ERR_INVALID_ARGUMENT;
         }
         // Mutual authentication: the server insists on a client certificate.
         const int mode = role_ == TlsRole::Server

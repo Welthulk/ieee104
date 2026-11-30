@@ -334,6 +334,27 @@ TEST_F(Tls, PeerNamePerPath) {
     EXPECT_EQ(iec104_client_get_tls_info(client_, &info), IEC104_OK); // of the leading path
 }
 
+// Review M2: without peer_name and pin, the client checks the certificate
+// against the host it connected to; peer_name "*" turns that off explicitly.
+// The server here presents a certificate for "client.test" only.
+TEST_F(Tls, ConnectNameIsCheckedByDefault) {
+    const iec104_tls_config s = tls_with("client"); // certificate of client.test
+    start_server(&s);
+    iec104_tls_config c = tls_with("client");
+    connect_client(&c); // to 127.0.0.1, which the certificate does not name
+    ASSERT_TRUE(client_closed());
+    EXPECT_EQ(cli_.reason, IEC104_CLOSE_TLS);
+    EXPECT_TRUE(cli_.has(IEC104_SECURITY_CERTIFICATE_REJECTED)) << cli_.text();
+    for (const char* name : {"*", "client.test"}) {
+        SCOPED_TRACE(name);
+        put(c.peer_name, name);
+        connect_client(&c);
+        ASSERT_TRUE(start_and_interrogate()) << cli_.text();
+        iec104_client_close(client_);
+        ASSERT_TRUE(client_closed());
+    }
+}
+
 // Pinning: the peer certificate must have the configured fingerprint (any
 // notation of the hex value).
 TEST_F(Tls, PeerFingerprint) {
@@ -537,6 +558,25 @@ TEST_F(Tls, SettingsErrors) {
     t = tls_with("server");
     put(t.peer_fingerprint, "12:34");
     EXPECT_EQ(iec104_server_set_tls(server_, &t), IEC104_ERR_INVALID_ARGUMENT);
+
+    // Review M1: a malformed pin is refused also without CA verification (it
+    // used to be accepted and silently mean "no pin"), and a pin on a server
+    // without verification (no client certificate requested) is refused.
+    {
+        iec104_client* pin = nullptr;
+        ASSERT_EQ(iec104_client_create(nullptr, nullptr, &pin), IEC104_OK);
+        for (const char* bad : {"zz", "00:11", "0123456789abcdef0123456789abcdef01234567"}) {
+            iec104_tls_config u = tls_with("client");
+            u.verify_peer = 0;
+            put(u.peer_fingerprint, bad);
+            EXPECT_EQ(iec104_client_set_tls(pin, &u), IEC104_ERR_INVALID_ARGUMENT) << bad;
+        }
+        iec104_client_destroy(pin);
+        t = tls_with("server");
+        t.verify_peer = 0;
+        put(t.peer_fingerprint, std::string(64, 'a'));
+        EXPECT_EQ(iec104_server_set_tls(server_, &t), IEC104_ERR_INVALID_ARGUMENT);
+    }
 
     // Encrypted key: right and wrong password.
     iec104_client* c = nullptr;

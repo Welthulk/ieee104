@@ -15,6 +15,7 @@
  */
 #include "iec104/iec104.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <charconv>
 #include <cmath>
@@ -429,6 +430,10 @@ iec104_status iec104_config_load(const char* path, iec104_config* config,
     }
     // Work on a copy, so that a broken file leaves the caller's config unchanged.
     iec104_config c = *config;
+    // The counts come from the caller's struct: never trust them as indexes
+    // (a struct not set up with iec104_config_init() holds anything).
+    c.group_count = std::min<std::uint32_t>(c.group_count, IEC104_CONFIG_MAX_GROUPS);
+    c.path_count = std::min<std::uint32_t>(c.path_count, IEC104_MAX_PATHS);
     const std::string file(path);
     const std::size_t slash = file.rfind('/');
     const std::string base = slash == std::string::npos ? std::string() : file.substr(0, slash);
