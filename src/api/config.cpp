@@ -441,7 +441,16 @@ iec104_status iec104_config_load(const char* path, iec104_config* config,
     int number = 0;
     while (std::getline(in, line)) {
         ++number;
-        const std::size_t comment = line.find_first_of("#;");
+        // A comment starts with # or ; at the beginning of the line or after
+        // white space, so that "tls_key_password = pa#ss" keeps its value.
+        std::size_t comment = std::string::npos;
+        for (std::size_t i = 0; i < line.size(); ++i) {
+            if ((line[i] == '#' || line[i] == ';') &&
+                (i == 0U || line[i - 1U] == ' ' || line[i - 1U] == '\t')) {
+                comment = i;
+                break;
+            }
+        }
         const std::string text = trim(line.substr(0, comment));
         if (text.empty()) {
             continue;

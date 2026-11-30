@@ -12,6 +12,7 @@
  */
 #include "iec104/iec104.h"
 
+#include <array>
 #include <cstring>
 #include <gtest/gtest.h>
 #include <string>
@@ -152,4 +153,38 @@ TEST(Api, SendIsAllOrNothing) {
     ASSERT_EQ(iec104_server_get_group_stats(s, group, &st), IEC104_OK);
     EXPECT_EQ(st.buffered, 2U); // 50 short floats: two ASDUs
     iec104_server_destroy(s);
+}
+
+// Rule (review C5): the calendar is checked; the year is known, so leap years are.
+TEST(Api, TimeCalendarIsChecked) {
+    iec104_time t{};
+    t.year = 2026;
+    t.month = 2;
+    t.day = 28;
+    EXPECT_EQ(iec104_time_check(&t), IEC104_OK);
+    t.day = 29;
+    EXPECT_EQ(iec104_time_check(&t), IEC104_ERR_OUT_OF_RANGE);
+    t.year = 2028;
+    EXPECT_EQ(iec104_time_check(&t), IEC104_OK);
+    t.year = 2026;
+    t.month = 4;
+    t.day = 31;
+    EXPECT_EQ(iec104_time_check(&t), IEC104_ERR_OUT_OF_RANGE);
+}
+
+// Rule (review C2): a received time with fields out of range reaches the
+// application marked invalid. The frame is the one of the review: C_SC_TA_1
+// (58) with month 15, day 0, hour 31, minute 63, second 65.
+TEST(Api, ReceivedBadTimeIsMarkedInvalid) {
+    const std::vector<uint8_t> asdu{0x3a, 0x01, 0x06, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+                                    0x01, 0xff, 0xff, 0x3f, 0x1f, 0x00, 0x0f, 0x7f};
+    iec104_asdu_info info{};
+    std::array<iec104_object, 4> objects{};
+    size_t n = 0;
+    ASSERT_EQ(iec104_decode_asdu(nullptr, asdu.data(), asdu.size(), &info, objects.data(),
+                                 objects.size(), &n),
+              IEC104_OK);
+    ASSERT_EQ(n, 1U);
+    EXPECT_EQ(objects[0].time.month, 15U);  // passed on as received ...
+    EXPECT_EQ(objects[0].time.invalid, 1U); // ... but marked invalid
 }

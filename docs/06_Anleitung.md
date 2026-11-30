@@ -403,4 +403,7 @@ if (cfg.use_tls) iec104_client_set_tls(client, &cfg.tls);
 | Liest die Gegenstelle ihre Antworten nicht ab, liest die Library von ihr nicht weiter (Gegendruck) | kein unbegrenzter Puffer; ein Überlauf schließt mit `IEC104_CLOSE_OVERFLOW` |
 | Speicher: alle Puffer und Warteschlangen der Library sind begrenzt; Größen der Aufrufer werden vor dem Anlegen geprüft (z. B. höchstens `IEC104_MAX_SEND_OBJECTS` Objekte je `iec104_server_send()`) | der Speicherbedarf hängt nicht vom Verhalten der Gegenstelle ab |
 | Reicht der Speicher des Prozesses trotzdem nicht, endet der Prozess (`std::terminate`); alle Funktionen sind für C++ `noexcept` | die Library ist ohne C++-Ausnahmen gebaut; eine Ausnahme ohne Aufräumen in die Anwendung wäre schlimmer |
+| Select/Execute gilt je Verbindung: zwei Leitstellen können denselben Befehlspunkt zugleich auswählen; `on_command` sieht beide Selects und darf den zweiten ablehnen | die Auswahl ist Zustand der Verbindung, nicht des Punkts |
+| TLS-Client ohne `peer_name` und Fingerabdruck prüft den Namen aus `connect` (bzw. aus dem Weg); `peer_name = "*"` schaltet die Namensprüfung ab | sonst könnte jede Station derselben CA antworten |
+| TLS 1.2: Renegotiation durch die Gegenstelle ist erlaubt (IEC 62351-3); danach werden CA und Fingerabdruck erneut geprüft. Eine neue Sperrliste wirkt nach erneutem `*_set_tls()` | Sperrlisten werden beim Anlegen des Kontexts geladen |
 | TLS: `peer_name` oder `peer_fingerprint` setzen, wenn die CA auch andere Stationen ausstellt | sonst wird jedes gültige Zertifikat der CA angenommen |

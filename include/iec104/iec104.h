@@ -1339,7 +1339,8 @@ IEC104_API void iec104_config_init(iec104_config* config) IEC104_NOEXCEPT;
 /**
  * @brief Reads a configuration file into @p config (keys not in the file keep their value).
  *
- * Format: one `key = value` per line; `#` or `;` starts a comment. Times in
+ * Format: one `key = value` per line; `#` or `;` at the start of a line or after
+ * white space starts a comment (inside a value they are kept). Times in
  * seconds (fractions allowed). Keys:
  *
  * | key | field |

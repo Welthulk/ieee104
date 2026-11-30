@@ -639,3 +639,15 @@ TEST(ConfigFile, CountsOfCallerAreBounded) {
     EXPECT_EQ(c.group_count, static_cast<uint32_t>(IEC104_CONFIG_MAX_GROUPS));
     EXPECT_EQ(c.path_count, static_cast<uint32_t>(IEC104_MAX_PATHS));
 }
+
+// Rule (review C7): # and ; inside a value are part of it; a comment starts at
+// the beginning of a line or after white space.
+TEST(ConfigFile, CommentOnlyAfterWhiteSpace) {
+    const std::string path = write_file(
+        "comment.conf", "tls_key_password = pa#ss;word   # comment\nt1 = 20 ; comment\n");
+    iec104_config c{};
+    iec104_config_init(&c);
+    ASSERT_EQ(iec104_config_load(path.c_str(), &c, nullptr), IEC104_OK);
+    EXPECT_STREQ(c.tls.key_password, "pa#ss;word");
+    EXPECT_EQ(c.link.t1_ms, 20000U);
+}

@@ -209,6 +209,7 @@ class OpenSslSession final : public TlsSession {
         ERR_clear_error();
         const int rc = SSL_do_handshake(ssl_.get());
         if (rc == 1) {
+            checked_handshakes_ = handshakes_;
             return check_fingerprint();
         }
         const int e = SSL_get_error(ssl_.get(), rc);
@@ -237,10 +238,13 @@ class OpenSslSession final : public TlsSession {
             return IEC104_ERR_IO;
         }
         ERR_clear_error();
-        if (SSL_read_ex(ssl_.get(), buf, size, &read) == 1) {
-            return IEC104_OK;
+        const int ok = SSL_read_ex(ssl_.get(), buf, size, &read);
+        const int e = ok == 1 ? SSL_ERROR_NONE : SSL_get_error(ssl_.get(), 0);
+        if (recheck_after_renegotiation() != IEC104_OK) {
+            read = 0;
+            return IEC104_ERR_IO;
         }
-        return io_error(SSL_get_error(ssl_.get(), 0));
+        return ok == 1 ? IEC104_OK : io_error(e);
     }
 
     iec104_status write(const std::uint8_t* data, std::size_t size,
@@ -393,6 +397,16 @@ class OpenSslSession final : public TlsSession {
         return IEC104_ERR_IO;
     }
 
+    // TLS 1.2: a renegotiation may bring another peer certificate. The CA check
+    // runs again inside OpenSSL; the pin is compared here after every handshake.
+    iec104_status recheck_after_renegotiation() noexcept {
+        if (handshakes_ == checked_handshakes_) {
+            return IEC104_OK;
+        }
+        checked_handshakes_ = handshakes_;
+        return check_fingerprint();
+    }
+
     // Pinning: the peer certificate must have the configured SHA-256 fingerprint.
     iec104_status check_fingerprint() noexcept {
         if (fingerprint_.empty()) {
@@ -424,6 +438,7 @@ class OpenSslSession final : public TlsSession {
     short want_{POLLIN};
     bool fatal_{false};
     std::uint32_t handshakes_{0};
+    std::uint32_t checked_handshakes_{0}; // handshakes whose peer certificate was pinned
     bool renegotiation_;
     std::string fingerprint_;
     TlsFailure failure_{TlsFailure::None};
@@ -568,6 +583,11 @@ class OpenSslContext final : public TlsContext {
             SSL_CTX_use_PrivateKey_file(c, settings_.private_key_file.c_str(), SSL_FILETYPE_PEM);
         SSL_CTX_set_default_passwd_cb(c, nullptr);
         SSL_CTX_set_default_passwd_cb_userdata(c, nullptr);
+        // The key is loaded: the password is not needed by this context any more.
+        if (!settings_.key_password.empty()) {
+            OPENSSL_cleanse(settings_.key_password.data(), settings_.key_password.size());
+            settings_.key_password.clear();
+        }
         if (loaded != 1) {
             if (ERR_GET_REASON(ERR_peek_last_error()) == X509_R_KEY_VALUES_MISMATCH) {
                 ERR_clear_error();

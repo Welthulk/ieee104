@@ -328,6 +328,16 @@ iec104_status to_cp56(const iec104_time& in, codec::Cp56Time2a& out) noexcept {
     if (in.year < 2000U || in.year > 2099U || in.second > 59U || in.millisecond > 999U) {
         return IEC104_ERR_OUT_OF_RANGE;
     }
+    // The calendar: the year is known (2000..2099), so 31 February is not.
+    static constexpr std::array<std::uint8_t, 12> kDays{31, 28, 31, 30, 31, 30,
+                                                        31, 31, 30, 31, 30, 31};
+    if (in.month >= 1U && in.month <= 12U) {
+        const bool leap = in.year % 4U == 0U; // 2000 is a leap year, 2100 is out of range
+        const unsigned last = kDays.at(in.month - 1U) + (in.month == 2U && leap ? 1U : 0U);
+        if (in.day > last) {
+            return IEC104_ERR_OUT_OF_RANGE;
+        }
+    }
     codec::Cp56Time2a t{};
     t.milliseconds = static_cast<std::uint16_t>((in.second * 1000U) + in.millisecond);
     t.minute = in.minute;
@@ -355,8 +365,12 @@ iec104_time from_cp56(const codec::Cp56Time2a& in) noexcept {
     t.second = static_cast<std::uint8_t>(in.milliseconds / 1000U);
     t.millisecond = static_cast<std::uint16_t>(in.milliseconds % 1000U);
     t.day_of_week = in.day_of_week;
-    t.invalid = in.invalid ? 1U : 0U;
     t.summer_time = in.summer_time ? 1U : 0U;
+    // A received time with a field out of range (e.g. month 15) is passed on
+    // as it came, but marked invalid, so that an application that only looks
+    // at the IV flag does not use it.
+    codec::Cp56Time2a check{};
+    t.invalid = in.invalid || to_cp56(t, check) != IEC104_OK ? 1U : 0U;
     return t;
 }
 
