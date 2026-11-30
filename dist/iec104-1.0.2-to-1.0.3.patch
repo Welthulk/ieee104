@@ -1,0 +1,176 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 7507a8e..e305968 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,9 @@
+ # Änderungen
+ 
++## 1.0.3 (30.11.2026)
++
++- `testumgebung.sh` im Hauptordner startet die Test-GUI mit dem neuesten Paket und der Testgegenstelle.
++
+ ## 1.0.2 (27.11.2026)
+ 
+ - Teststation: Datenpunkte bekommen auf Wunsch einen Text; er erscheint in der Tabelle der Station und in der Werteliste des Prüfstands.
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index bc4082a..58c8849 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -6,7 +6,7 @@
+ cmake_minimum_required(VERSION 3.21)
+ 
+ project(iec104
+-    VERSION 1.0.2
++    VERSION 1.0.3
+     DESCRIPTION "IEC 60870-5-104 library (C++17 core, C API)"
+     LANGUAGES C CXX)
+ 
+diff --git a/README.md b/README.md
+index 67845fd..eb1a0e2 100644
+--- a/README.md
++++ b/README.md
+@@ -4,7 +4,7 @@
+ 
+ Client (steuernde Station) und Server (gesteuerte Station) für IEC 60870-5-104, optional über TLS nach IEC 62351-3. Kern C++17, Schnittstelle C (`include/iec104/iec104.h`).
+ 
+-Stand: 27.11.2026, Version 1.0.2, Linux x86-64.
++Stand: 30.11.2026, Version 1.0.3, Linux x86-64.
+ 
+ ## Sofort nutzen, ohne zu bauen
+ 
+@@ -20,7 +20,7 @@ Läuft auf AlmaLinux/RHEL 9, Ubuntu ab 22.04, Debian 12 und unter WSL2 (glibc ab
+ Alles auf einmal unter WSL oder Linux ausprobieren: `bash tools/wsl_ausprobieren.sh` (aus einem Windows-Checkout z. B. `bash /mnt/c/<pfad>/tools/wsl_ausprobieren.sh`). Das Skript holt das Repo nach `~/src/iec104`, prüft die Voraussetzungen und nennt fehlende Pakete, testet die fertige Library, baut aus den Quellen und lässt alle Tests laufen; `--ohne-bauen` lässt den letzten Teil weg.
+ 
+ ```bash
+-cd dist/iec104-1.0.2-linux-x86_64
++cd dist/iec104-1.0.3-linux-x86_64
+ gcc -Iinclude meine_app.c lib/libiec104.so.1 -Wl,-rpath,'$ORIGIN/lib' -o meine_app   # C
+ julia julia/server.jl 2404 &                                                       # Julia: Station
+ julia julia/client.jl 127.0.0.1 2404                                               # Julia: Leitstelle
+@@ -29,6 +29,14 @@ julia julia/gui/iec104_gui.jl
+ 
+ ## Test-GUI und Prüfstand
+ 
++Starten aus diesem Repo (braucht Julia ab 1.10), dann im Browser `http://localhost:8080`:
++
++```bash
++bash testumgebung.sh              # oder: bash testumgebung.sh 8080 0.0.0.0  (WSL, Windows-Browser)
++```
++
++Das Skript nimmt das neueste fertige Paket unter `dist/` und die fremde Leitstelle aus `testgegenstelle/`.
++
+ ![Test-GUI im Browser: Verbindung, Befehl, Befehle mit Laufzeiten, Werteliste mit Prozessabbild, Telegramme im Klartext](docs/bilder/test_gui.png)
+ 
+ Reiter „Prüfstand“ mit Teststation als Gegenstelle: Befehle mit Laufzeiten bis Bestätigung, Beendigung und Rückmeldung; Werteliste und Prozessabbild mit Zählern je Ursache (grau: in der Liste, noch nicht empfangen); darunter die Telegramme mit Erklärung. Begriffe: `docs/10_Glossar.md`; Anleitung für den Test gegen eine Station: `docs/11_Test_gegen_Station.md`.
+diff --git a/docs/07_Julia.md b/docs/07_Julia.md
+index 480ea2b..36705fa 100644
+--- a/docs/07_Julia.md
++++ b/docs/07_Julia.md
+@@ -9,7 +9,7 @@ Julia ruft die C-Schnittstelle direkt mit `ccall` auf. Es gibt kein Paket zu ins
+ Binärpaket `iec104-<version>-linux-x86_64.zip` entpacken, dann:
+ 
+ ```bash
+-cd iec104-1.0.2-linux-x86_64
++cd iec104-1.0.3-linux-x86_64
+ julia julia/server.jl 2404 &             # Station 1, Messwert IOA 100, steigt jede Sekunde
+ julia julia/client.jl 127.0.0.1 2404     # Generalabfrage, danach drei spontane Werte
+ ```
+@@ -160,6 +160,8 @@ end
+ 
+ `gui/iec104_gui.jl` ist Test-GUI und Prüfstand mit Oberfläche im Browser. Es braucht nur Julia, keine Pakete.
+ 
++Im Repo startet sie `bash testumgebung.sh [port] [adresse]` (Default 8080, 127.0.0.1): neuestes Paket unter `dist/` (Ordner oder Zip, das nach `build/testumgebung/` entpackt wird), fremde Leitstelle aus `testgegenstelle/`.
++
+ | Reiter | Inhalt |
+ | --- | --- |
+ | Prüfstand (Leitstelle) | Leitstelle gegen eine Station, z. B. ein Gerät im Netz: Werteliste, Prozessabbild mit Zählern je Ursache, Befehle mit Laufzeiten (Abschnitt 7.4) |
+diff --git a/docs/09_Interoperabilitaetsliste.md b/docs/09_Interoperabilitaetsliste.md
+index f237919..22af483 100644
+--- a/docs/09_Interoperabilitaetsliste.md
++++ b/docs/09_Interoperabilitaetsliste.md
+@@ -1,6 +1,6 @@
+ # Interoperabilitätsliste (IEC 60870-5-104, Abschnitt 9)
+ 
+-IEC 60870-5-104 Library 1.0.2 · Rolle: Station und Leitstelle · Parameter: Standardwerte
++IEC 60870-5-104 Library 1.0.3 · Rolle: Station und Leitstelle · Parameter: Standardwerte
+ 
+ Erzeugt mit `iec104_interop_list`. Gliederung und Bezeichnungen nach öffentlichen Wiedergaben der Checkliste (docs/02_Technik_und_Quellen.md, [ORA]); die Angaben stammen aus dem Code der Library. Eigene Parameter: `iec104_interop_list --config datei.conf`, zum Abgleich mit der Liste einer Gegenstelle `--format csv`.
+ 
+diff --git a/include/iec104/iec104.h b/include/iec104/iec104.h
+index e423883..e9a2ce3 100644
+--- a/include/iec104/iec104.h
++++ b/include/iec104/iec104.h
+@@ -63,7 +63,7 @@ extern "C" {
+ /** @brief Minor version of this header. Compatible additions increment it. */
+ #define IEC104_VERSION_MINOR 0
+ /** @brief Patch version of this header. Fixes without API change increment it. */
+-#define IEC104_VERSION_PATCH 2
++#define IEC104_VERSION_PATCH 3
+ 
+ /**
+  * @brief Default TCP port of an IEC 60870-5-104 connection without TLS.
+diff --git a/testumgebung.sh b/testumgebung.sh
+new file mode 100755
+index 0000000..d14a485
+--- /dev/null
++++ b/testumgebung.sh
+@@ -0,0 +1,59 @@
++#!/usr/bin/env bash
++# SPDX-FileCopyrightText: 2026 SOPTIM AG
++# SPDX-License-Identifier: LicenseRef-Proprietary
++# Author: Udo Schmitz (SOPTIM AG)
++# All rights reserved by SOPTIM AG.
++# testumgebung.sh – startet die Test-GUI (Prüfstand, Teststation, Selbsttest) aus diesem Repo.
++#
++# Aufruf: bash testumgebung.sh [port] [adresse] [lib60870]
++#   port      Default 8080
++#   adresse   Default 127.0.0.1 (nur dieser Rechner); unter WSL, wenn der
++#             Windows-Browser nicht durchkommt: 0.0.0.0
++#   lib60870  Ordner lib60870-C; Default: testgegenstelle/lib60870-C dieses Repos
++#
++# Nimmt das neueste fertig gebaute Paket unter dist/: einen entpackten Ordner
++# iec104-<version>-linux-x86_64 oder das gleichnamige Zip, das dann nach
++# build/testumgebung/ entpackt wird. Danach im Browser http://localhost:<port>
++# öffnen; beenden mit Strg-C.
++
++set -u
++ROOT="$(cd "$(dirname "$0")" && pwd)"
++PORT="${1:-8080}"
++ADDR="${2:-127.0.0.1}"
++LIB60870="${3:-${IEC104_LIB60870:-}}"
++WORK="$ROOT/build/testumgebung"
++
++# Neueste Version unter dist/, als Ordner oder als Zip.
++VERSION="$(
++    for p in "$ROOT"/dist/iec104-*-linux-x86_64 "$ROOT"/dist/iec104-*-linux-x86_64.zip; do
++        [ -e "$p" ] || continue
++        n="$(basename "$p" .zip)"
++        n="${n#iec104-}"
++        echo "${n%-linux-x86_64}"
++    done | sort -V | tail -n 1
++)"
++if [ -z "$VERSION" ]; then
++    echo "Kein fertig gebautes Paket unter $ROOT/dist/ (iec104-<version>-linux-x86_64)." >&2
++    exit 1
++fi
++NAME="iec104-$VERSION-linux-x86_64"
++
++if [ -f "$ROOT/dist/$NAME/gui.sh" ]; then
++    PKG="$ROOT/dist/$NAME"
++elif [ -f "$WORK/$NAME/gui.sh" ]; then
++    PKG="$WORK/$NAME"
++else
++    command -v unzip > /dev/null 2>&1 || { echo "unzip fehlt (sudo apt install unzip)" >&2; exit 1; }
++    echo "Entpacke $NAME.zip nach build/testumgebung/ …"
++    mkdir -p "$WORK"
++    unzip -q -o "$ROOT/dist/$NAME.zip" -d "$WORK" || { echo "Entpacken fehlgeschlagen" >&2; exit 1; }
++    PKG="$WORK/$NAME"
++fi
++
++# Fremde Leitstelle für die Test-GUI: die gebaute aus testgegenstelle/ (GPLv3, siehe dort).
++if [ -z "$LIB60870" ] && [ -d "$ROOT/testgegenstelle/lib60870-C/build/examples" ]; then
++    LIB60870="$ROOT/testgegenstelle/lib60870-C"
++fi
++
++echo "Testumgebung: Library $VERSION aus ${PKG#"$ROOT"/}"
++exec bash "$PKG/gui.sh" "$PORT" "$ADDR" ${LIB60870:+"$LIB60870"}
