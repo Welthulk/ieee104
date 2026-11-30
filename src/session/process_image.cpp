@@ -12,36 +12,29 @@
  */
 #include "session/process_image.hpp"
 
+#include "codec/type_ids.hpp"
+
 #include <algorithm>
 
 namespace iec104::session {
-namespace {
-constexpr std::uint8_t kIntegratedTotals = 15;
-} // namespace
+using namespace codec; // type and cause names (codec/type_ids.hpp)
 
 std::uint8_t ProcessImage::base_type(std::uint8_t type) noexcept {
-    switch (type) {
-    case 1:
-    case 3:
-    case 5:
-    case 7:
-    case 9:
-    case 11:
-    case 13:
-    case 15:
-    case 21:
-        return type;
-    case 30:
-    case 31:
-    case 32:
-    case 33:
-    case 34:
-    case 35:
-    case 36:
-    case 37:
-        // The time-tagged monitor types 30..37 correspond in order to the
-        // odd types 1..15 (docs/02_Technik_und_Quellen.md, "Typkennungen").
-        return static_cast<std::uint8_t>(((type - 30U) * 2U) + 1U);
+    // The time-tagged monitor types 30..37 correspond in order to the odd
+    // types 1..15 (docs/02_Technik_und_Quellen.md, "Typkennungen").
+    const std::uint8_t base =
+        type >= kSinglePointTime && type <= kIntegratedTotalsTime ? without_time_tag(type) : type;
+    switch (base) {
+    case kSinglePoint:
+    case kDoublePoint:
+    case kStepPosition:
+    case kBitstring:
+    case kNormalized:
+    case kScaled:
+    case kShortFloat:
+    case kIntegratedTotals:
+    case kNormalizedNoQuality:
+        return base;
     default:
         return 0;
     }

@@ -12,11 +12,14 @@
  */
 #include "session/server_session.hpp"
 
+#include "codec/type_ids.hpp"
+
 #include <algorithm>
 #include <array>
 #include <utility>
 
 namespace iec104::session {
+using namespace codec; // type and cause names (codec/type_ids.hpp)
 namespace {
 
 /** @brief Stations with data points or command points, ascending, each once. */
@@ -29,31 +32,6 @@ std::vector<std::uint16_t> station_union(const ProcessImage& image, const Comman
     return all;
 }
 
-// Causes of transmission (docs/02_Technik_und_Quellen.md, "Übertragungsursachen").
-constexpr std::uint8_t kCotSpontaneousInit = 4;
-constexpr std::uint8_t kCotRequest = 5;
-constexpr std::uint8_t kCotActivation = 6;
-constexpr std::uint8_t kCotActivationCon = 7;
-constexpr std::uint8_t kCotDeactivation = 8;
-constexpr std::uint8_t kCotDeactivationCon = 9;
-constexpr std::uint8_t kCotActivationTerm = 10;
-constexpr std::uint8_t kCotStation = 20;  // 21..36 = group 1..16
-constexpr std::uint8_t kCotCounters = 37; // 38..41 = counter group 1..4
-constexpr std::uint8_t kCotUnknownType = 44;
-constexpr std::uint8_t kCotUnknownCause = 45;
-constexpr std::uint8_t kCotUnknownStation = 46;
-constexpr std::uint8_t kCotUnknownIoa = 47;
-
-// Type identifications handled here.
-constexpr std::uint8_t kEndOfInit = 70;
-constexpr std::uint8_t kInterrogation = 100;
-constexpr std::uint8_t kCounterInterrogation = 101;
-constexpr std::uint8_t kRead = 102;
-constexpr std::uint8_t kClockSync = 103;
-constexpr std::uint8_t kTest = 104;
-constexpr std::uint8_t kResetProcess = 105;
-constexpr std::uint8_t kTestWithTime = 107;
-
 constexpr std::uint8_t kLastGroup = 36;  // QOI 21..36 = group 1..16
 constexpr std::uint8_t kAllCounters = 5; // RQT 5 = general counter request
 
@@ -64,24 +42,18 @@ constexpr std::uint8_t kAllCounters = 5; // RQT 5 = general counter request
  */
 bool same_command(std::uint8_t type, const codec::InformationObject& a,
                   const codec::InformationObject& b) noexcept {
-    switch (type) {
-    case 45:
-    case 58:
+    switch (without_time_tag(type)) {
+    case kSingleCommand:
         return a.sco.on == b.sco.on && a.sco.qu == b.sco.qu;
-    case 46:
-    case 59:
+    case kDoubleCommand:
         return a.dco.state == b.dco.state && a.dco.qu == b.dco.qu;
-    case 47:
-    case 60:
+    case kStepCommand:
         return a.rco.state == b.rco.state && a.rco.qu == b.rco.qu;
-    case 48:
-    case 61:
+    case kSetNormalized:
         return a.nva == b.nva && a.qos.ql == b.qos.ql;
-    case 49:
-    case 62:
+    case kSetScaled:
         return a.sva == b.sva && a.qos.ql == b.qos.ql;
-    case 50:
-    case 63: {
+    case kSetShortFloat: {
         // Compare the transmitted bit patterns, not float values (NaN, -0).
         std::array<std::uint8_t, 4> x{};
         std::array<std::uint8_t, 4> y{};
@@ -106,7 +78,8 @@ std::uint16_t broadcast_address(const codec::AsduProfile& profile) noexcept {
 bool is_late(std::uint8_t type, const codec::InformationObject& o,
              const StationContext& station) noexcept {
     const std::uint32_t max_delay = station.options->max_command_delay_ms;
-    const bool time_tagged = (type >= 58U && type <= 64U) || type == kTestWithTime;
+    const bool time_tagged =
+        (is_command_type(type) || type == kTestWithTime) && without_time_tag(type) != type;
     if (max_delay == 0U || !time_tagged) {
         return false;
     }
@@ -528,7 +501,7 @@ void ServerSession::on_started(const ProcessImage& image, const CommandTable& co
     for (const std::uint16_t station : station_union(image, commands)) {
         codec::AsduHeader h{};
         h.type_id = kEndOfInit;
-        h.cause = kCotSpontaneousInit;
+        h.cause = kCotInitialized;
         h.originator = originator_;
         h.common_address = station;
         codec::InformationObject o{};

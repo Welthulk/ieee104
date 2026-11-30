@@ -29,6 +29,7 @@
  */
 #include "api/link_common.hpp"
 #include "api/values.hpp"
+#include "codec/type_ids.hpp"
 #include "session/command_table.hpp"
 #include "session/command_tracker.hpp"
 #include "session/path_selector.hpp"
@@ -45,10 +46,10 @@ using namespace iec104;
 
 namespace {
 constexpr std::uint32_t kClientLinkId = 1;
-constexpr std::uint8_t kReadType = 102;        // C_RD_NA_1
-constexpr std::uint8_t kInterrogation = 100;   // C_IC_NA_1
-constexpr std::uint8_t kClockSync = 103;       // C_CS_NA_1
-constexpr std::uint8_t kQoiStation = 20;       // general interrogation
+using codec::kClockSync;
+using codec::kInterrogation;
+using codec::kQoiStation; // general interrogation
+using codec::kRead;
 constexpr std::uint32_t kMinReconnectMs = 100; // no reconnect storm
 
 // Copies @p text into a fixed C string field (truncated, always terminated).
@@ -616,10 +617,10 @@ struct iec104_client : api::CallbackSink {
         if (st != IEC104_OK) {
             return st;
         }
-        if (command.type == kReadType) {
+        if (command.type == kRead) {
             // A read is a request (cause 5), answered by the point itself, not
             // by a confirmation: nothing to follow.
-            return send_object(common_address, IEC104_COT_REQUEST, o, kReadType);
+            return send_object(common_address, IEC104_COT_REQUEST, o, kRead);
         }
         const iec104_status sent =
             send_object(common_address, IEC104_COT_ACTIVATION, o, command.type);
@@ -858,8 +859,8 @@ iec104_status iec104_client_send_command(iec104_client* client, uint16_t common_
 
 iec104_status iec104_client_select_execute(iec104_client* client, uint16_t common_address,
                                            const iec104_object* command) noexcept {
-    if (client == nullptr || command == nullptr || !session::is_command_type(command->type) ||
-        command->type == 51U || command->type == 64U) {
+    if (client == nullptr || command == nullptr || !codec::is_command_type(command->type) ||
+        codec::is_bitstring_command(command->type)) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     iec104_object select = *command;
@@ -893,7 +894,7 @@ iec104_status iec104_client_read(iec104_client* client, uint16_t common_address,
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     iec104_object read{};
-    read.type = kReadType;
+    read.type = kRead;
     read.ioa = ioa;
     return client->send_tracked(common_address, read, false);
 }

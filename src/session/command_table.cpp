@@ -13,28 +13,19 @@
 #include "session/command_table.hpp"
 
 namespace iec104::session {
-
-bool is_command_type(std::uint8_t type) noexcept {
-    return (type >= 45U && type <= 51U) || (type >= 58U && type <= 64U);
-}
+using namespace codec; // type and cause names (codec/type_ids.hpp)
 
 bool is_select(std::uint8_t type, const codec::InformationObject& object) noexcept {
-    switch (type) {
-    case 45:
-    case 58:
+    switch (without_time_tag(type)) {
+    case kSingleCommand:
         return object.sco.select;
-    case 46:
-    case 59:
+    case kDoubleCommand:
         return object.dco.select;
-    case 47:
-    case 60:
+    case kStepCommand:
         return object.rco.select;
-    case 48:
-    case 49:
-    case 50:
-    case 61:
-    case 62:
-    case 63:
+    case kSetNormalized:
+    case kSetScaled:
+    case kSetShortFloat:
         return object.qos.select;
     default:
         return false;
@@ -47,8 +38,7 @@ iec104_status CommandTable::set(std::uint16_t common_address, std::uint32_t ioa,
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     // Bitstring commands (51, 64) carry no S/E bit and cannot be selected.
-    const bool bitstring = point.type == 51U || point.type == 64U;
-    if (bitstring && point.model == CommandModel::SelectExecute) {
+    if (is_bitstring_command(point.type) && point.model == CommandModel::SelectExecute) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     points_[{common_address, ioa}] = point;

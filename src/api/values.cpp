@@ -13,6 +13,9 @@
  */
 #include "api/values.hpp"
 
+#include "codec/type_ids.hpp"
+#include "codec/type_table.hpp"
+
 #include <array>
 #include <cmath>
 #include <limits>
@@ -56,68 +59,57 @@ bool fits_float(double v) noexcept {
 }
 
 Kind kind_of(std::uint8_t type) noexcept {
-    switch (type) {
-    case 1:
-    case 30:
+    using namespace codec; // type names (codec/type_ids.hpp)
+    if (type == kTestWithTime) {
+        return Kind::TestWithTime; // C_TS_NA_1 (104) itself is not offered
+    }
+    // One case per kind: the time-tagged types 30..37 and 58..64 map onto
+    // their types without time tag.
+    switch (without_time_tag(type)) {
+    case kSinglePoint:
         return Kind::SinglePoint;
-    case 3:
-    case 31:
+    case kDoublePoint:
         return Kind::DoublePoint;
-    case 5:
-    case 32:
+    case kStepPosition:
         return Kind::StepPosition;
-    case 7:
-    case 33:
+    case kBitstring:
         return Kind::Bitstring;
-    case 9:
-    case 34:
+    case kNormalized:
         return Kind::Normalized;
-    case 11:
-    case 35:
+    case kScaled:
         return Kind::Scaled;
-    case 13:
-    case 36:
+    case kShortFloat:
         return Kind::ShortFloat;
-    case 15:
-    case 37:
+    case kIntegratedTotals:
         return Kind::Totals;
-    case 21:
+    case kNormalizedNoQuality:
         return Kind::NormalizedNoQds;
-    case 45:
-    case 58:
+    case kSingleCommand:
         return Kind::SingleCommand;
-    case 46:
-    case 59:
+    case kDoubleCommand:
         return Kind::DoubleCommand;
-    case 47:
-    case 60:
+    case kStepCommand:
         return Kind::StepCommand;
-    case 48:
-    case 61:
+    case kSetNormalized:
         return Kind::SetNormalized;
-    case 49:
-    case 62:
+    case kSetScaled:
         return Kind::SetScaled;
-    case 50:
-    case 63:
+    case kSetShortFloat:
         return Kind::SetFloat;
-    case 51:
-    case 64:
+    case kBitstringCommand:
         return Kind::BitCommand;
-    case 70:
+    case kEndOfInit:
         return Kind::EndOfInit;
-    case 100:
+    case kInterrogation:
         return Kind::Interrogation;
-    case 101:
+    case kCounterInterrogation:
         return Kind::CounterInterrogation;
-    case 102:
+    case kRead:
         return Kind::Read;
-    case 103:
+    case kClockSync:
         return Kind::ClockSync;
-    case 105:
+    case kResetProcess:
         return Kind::ResetProcess;
-    case 107:
-        return Kind::TestWithTime;
     default:
         return Kind::None;
     }
@@ -128,9 +120,10 @@ bool is_monitor(Kind kind) noexcept {
     return kind <= Kind::NormalizedNoQds || kind == Kind::EndOfInit;
 }
 
-/** @brief Types whose objects end with a CP56Time2a time tag (30..37, 58..64, 107). */
+/** @brief Types whose objects end with a CP56Time2a time tag (from the type table). */
 bool has_time_tag(std::uint8_t type) noexcept {
-    return (type >= 30U && type <= 37U) || (type >= 58U && type <= 64U) || type == 107U;
+    const codec::TypeInfo* info = codec::find_type(type);
+    return info != nullptr && info->time_tag == codec::TimeTag::Cp56;
 }
 
 /** @brief A double that must be a whole number in [lo, hi]. */

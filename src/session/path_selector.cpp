@@ -11,6 +11,7 @@
 #include "session/path_selector.hpp"
 
 #include "codec/asdu_header.hpp"
+#include "codec/type_ids.hpp"
 #include "codec/type_table.hpp"
 
 #include <algorithm>
@@ -19,8 +20,6 @@
 
 namespace iec104::session {
 namespace {
-
-constexpr std::uint8_t kEndOfInit = 70; // M_EI_NA_1
 
 std::uint64_t point_key(std::uint16_t station, std::uint32_t ioa) {
     return (static_cast<std::uint64_t>(station) << 24U) | ioa;
@@ -158,7 +157,7 @@ bool PathSelector::received(std::size_t p, const codec::AsduHeader& header,
     }
     // The end of initialization (70) belongs to the station that sent it, not to
     // the process: a following path does not keep it for a replay.
-    if (encoded && header.type_id != kEndOfInit) {
+    if (encoded && header.type_id != codec::kEndOfInit) {
         e.time = now;
         Path& path = paths_[p];
         path.buffer.push_back(std::move(e));

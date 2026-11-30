@@ -25,6 +25,7 @@
 #pragma once
 
 #include "codec/asdu.hpp"
+#include "codec/type_ids.hpp"
 #include "iec104/iec104.h"
 
 #include <cstdint>
@@ -74,8 +75,7 @@ class CommandTable {
     std::map<std::pair<std::uint16_t, std::uint32_t>, CommandPoint> points_;
 };
 
-/** @brief True for the command types 45..51 and 58..64. */
-bool is_command_type(std::uint8_t type) noexcept;
+using codec::is_command_type; // commands 45..51 and 58..64 (codec/type_ids.hpp)
 
 /** @brief S/E bit of a command object: true = select; false for types without S/E (51, 64). */
 bool is_select(std::uint8_t type, const codec::InformationObject& object) noexcept;

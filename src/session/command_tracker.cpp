@@ -15,28 +15,19 @@
 #include "session/command_table.hpp"
 
 namespace iec104::session {
+using namespace codec; // type and cause names (codec/type_ids.hpp)
 namespace {
-
-// Causes of transmission of the answers (docs/02_Technik_und_Quellen.md,
-// "Übertragungsursachen").
-constexpr std::uint8_t kCotActivationCon = 7;
-constexpr std::uint8_t kCotActivationTerm = 10;
-constexpr std::uint8_t kCotFirstUnknown = 44; // 44..47: unknown type, cause, station, IOA
-constexpr std::uint8_t kCotLastUnknown = 47;
 
 /** @brief The same command with S/E = execute. */
 codec::InformationObject as_execute(std::uint8_t type, codec::InformationObject o) noexcept {
-    switch (type) {
-    case 45:
-    case 58:
+    switch (without_time_tag(type)) {
+    case kSingleCommand:
         o.sco.select = false;
         break;
-    case 46:
-    case 59:
+    case kDoubleCommand:
         o.dco.select = false;
         break;
-    case 47:
-    case 60:
+    case kStepCommand:
         o.rco.select = false;
         break;
     default:
@@ -66,7 +57,7 @@ void CommandTracker::on_asdu(const codec::AsduHeader& header,
                              std::vector<CommandOutcome>& outcomes,
                              std::vector<PendingCommand>& to_execute) {
     const std::uint8_t cause = header.cause;
-    const bool unknown = cause >= kCotFirstUnknown && cause <= kCotLastUnknown;
+    const bool unknown = cause >= kCotUnknownType && cause <= kCotUnknownIoa;
     if (cause != kCotActivationCon && cause != kCotActivationTerm && !unknown) {
         return; // not an answer to a command
     }

@@ -27,6 +27,7 @@
  */
 #include "api/link_common.hpp"
 #include "api/values.hpp"
+#include "codec/type_ids.hpp"
 #include "session/command_table.hpp"
 #include "session/process_image.hpp"
 #include "session/redundancy_group.hpp"
@@ -47,8 +48,8 @@ using namespace iec104;
 
 namespace {
 
-constexpr std::uint8_t kCotPeriodic = 1;
-constexpr std::uint8_t kCotBackground = 2;
+using codec::kCotBackground;
+using codec::kCotPeriodic;
 
 /** @brief Application layer of one connection plus what its unacknowledged I-frames carry. */
 struct Peer {

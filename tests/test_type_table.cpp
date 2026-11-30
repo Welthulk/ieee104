@@ -12,10 +12,14 @@
  * test_asdu_reference.cpp. These tests check the scope of version 1
  * and the internal consistency of the table.
  */
+#include "codec/type_ids.hpp"
 #include "codec/type_table.hpp"
 
 #include <gtest/gtest.h>
 #include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace iec104::codec;
 
@@ -107,4 +111,95 @@ TEST(TypeTable, PrivateAndUnknown) {
 TEST(TypeTable, CauseMatrixIsOpen) {
     EXPECT_TRUE(is_cause_allowed(1, 3));
     EXPECT_TRUE(is_cause_allowed(100, 6));
+}
+
+// Rule: the type names used above the codec (codec/type_ids.hpp) are the
+// table entries of the same name; no layer keeps its own numbers.
+// Source: docs/02_Technik_und_Quellen.md ("Typkennungen"); names as in the table.
+TEST(TypeIds, NamesMatchTheTable) {
+    const std::pair<std::uint8_t, const char*> names[] = {
+        {kSinglePoint, "M_SP_NA_1"},
+        {kDoublePoint, "M_DP_NA_1"},
+        {kStepPosition, "M_ST_NA_1"},
+        {kBitstring, "M_BO_NA_1"},
+        {kNormalized, "M_ME_NA_1"},
+        {kScaled, "M_ME_NB_1"},
+        {kShortFloat, "M_ME_NC_1"},
+        {kIntegratedTotals, "M_IT_NA_1"},
+        {kNormalizedNoQuality, "M_ME_ND_1"},
+        {kSinglePointTime, "M_SP_TB_1"},
+        {kIntegratedTotalsTime, "M_IT_TB_1"},
+        {kSingleCommand, "C_SC_NA_1"},
+        {kDoubleCommand, "C_DC_NA_1"},
+        {kStepCommand, "C_RC_NA_1"},
+        {kSetNormalized, "C_SE_NA_1"},
+        {kSetScaled, "C_SE_NB_1"},
+        {kSetShortFloat, "C_SE_NC_1"},
+        {kBitstringCommand, "C_BO_NA_1"},
+        {kSingleCommandTime, "C_SC_TA_1"},
+        {kBitstringCommandTime, "C_BO_TA_1"},
+        {kEndOfInit, "M_EI_NA_1"},
+        {kInterrogation, "C_IC_NA_1"},
+        {kCounterInterrogation, "C_CI_NA_1"},
+        {kRead, "C_RD_NA_1"},
+        {kClockSync, "C_CS_NA_1"},
+        {kTest, "C_TS_NA_1"},
+        {kResetProcess, "C_RP_NA_1"},
+        {kTestWithTime, "C_TS_TA_1"},
+    };
+    for (const auto& [id, name] : names) {
+        const TypeInfo* info = find_type(id);
+        ASSERT_NE(info, nullptr) << int{id};
+        EXPECT_STREQ(info->name, name);
+    }
+}
+
+// Rule: a time-tagged type maps onto the type without time tag of the same
+// kind: same name up to the time letter (M_ME_TE_1 -> M_ME_NB_1), CP56 removed,
+// same elements otherwise (except C_TS_TA_1: TSC instead of FBP). Checked for every table entry the
+// helper maps. Source: docs/02_Technik_und_Quellen.md ("Typkennungen").
+TEST(TypeIds, WithoutTimeTagFollowsTheTable) {
+    int mapped = 0;
+    std::size_t count = 0;
+    const TypeInfo* types = all_types(count);
+    for (const TypeInfo& t : std::vector<TypeInfo>(types, types + count)) {
+        const std::uint8_t base = without_time_tag(t.id);
+        if (base == t.id) {
+            continue;
+        }
+        ++mapped;
+        const TypeInfo* b = find_type(base);
+        ASSERT_NE(b, nullptr) << t.name;
+        EXPECT_EQ(t.time_tag, TimeTag::Cp56) << t.name;
+        EXPECT_EQ(b->time_tag, TimeTag::None) << t.name;
+        EXPECT_EQ(std::string(t.name).substr(0, 5), std::string(b->name).substr(0, 5)) << t.name;
+        EXPECT_EQ(t.element_count, b->element_count + 1U) << t.name;
+        if (t.id == kTestWithTime) {
+            continue; // C_TS_TA_1 carries a test counter (TSC) instead of the pattern (FBP)
+        }
+        for (std::size_t i = 0; i < b->element_count; ++i) {
+            EXPECT_EQ(t.elements[i], b->elements[i]) << t.name << " element " << i;
+        }
+    }
+    EXPECT_EQ(mapped, 8 + 7 + 1); // 30..37, 58..64, 107
+}
+
+// Rule: commands are 45..51 and 58..64; only 51 and 64 lack the S/E bit.
+// Source: docs/02_Technik_und_Quellen.md ("Typkennungen", "Befehle").
+TEST(TypeIds, CommandRanges) {
+    int commands = 0;
+    std::size_t count = 0;
+    const TypeInfo* types = all_types(count);
+    for (const TypeInfo& t : std::vector<TypeInfo>(types, types + count)) {
+        if (is_command_type(t.id)) {
+            ++commands;
+            EXPECT_EQ(t.direction, Direction::Control) << t.name;
+            EXPECT_EQ(t.name[0], 'C') << t.name;
+        }
+    }
+    EXPECT_EQ(commands, 14);
+    EXPECT_TRUE(is_bitstring_command(51));
+    EXPECT_TRUE(is_bitstring_command(64));
+    EXPECT_FALSE(is_bitstring_command(45));
+    EXPECT_FALSE(is_bitstring_command(7)); // M_BO_NA_1 is no command
 }
