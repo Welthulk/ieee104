@@ -9,8 +9,9 @@
  *
  * One station (common address 1) with one measured value (IOA 100, short
  * float). The value rises every second and is sent spontaneously; the
- * library answers a general interrogation by itself. Commands are logged
- * and accepted.
+ * library answers a general interrogation by itself. One command point
+ * (IOA 6000, single command, direct execute) is accepted; the library itself
+ * rejects commands to points that were not added.
  *
  *   hello_server [port] [address]
  *     port     default 2404, 0 = any free port
@@ -34,7 +35,8 @@ static int on_command(void* user, uint32_t connection, const iec104_asdu_info* i
     (void)user;
     printf("connection %u: command type %u, IOA %u, value %g\n", connection, info->type,
            command->ioa, command->value);
-    return 1; /* accept */
+    /* Here the command would switch something; accept only what is known. */
+    return info->type == 45 && command->ioa == 6000 ? 1 : 0;
 }
 
 static void on_log(void* user, iec104_log_level level, uint32_t connection, const char* message) {
@@ -59,11 +61,16 @@ int main(int argc, char** argv) {
     value.type = 13; /* M_ME_NC_1: short floating point measured value */
     value.ioa = 100;
     value.value = 0.0;
-    iec104_server_add_point(server, 1, &value, 0x0001); /* station 1, interrogation group 1 */
-
-    iec104_status st = iec104_server_listen(server, address, port);
+    iec104_status st = iec104_server_add_point(server, 1, &value, 0x0001); /* station 1, group 1 */
+    if (st == IEC104_OK) {
+        /* C_SC_NA_1 at IOA 6000, direct execute (no select). */
+        st = iec104_server_add_command(server, 1, 6000, 45, IEC104_COMMAND_DIRECT, 0);
+    }
+    if (st == IEC104_OK) {
+        st = iec104_server_listen(server, address, port);
+    }
     if (st != IEC104_OK) {
-        fprintf(stderr, "listen: %s\n", iec104_status_string(st));
+        fprintf(stderr, "start: %s\n", iec104_status_string(st));
         iec104_server_destroy(server);
         return 1;
     }
@@ -74,11 +81,18 @@ int main(int argc, char** argv) {
     signal(SIGTERM, on_signal);
     time_t last = time(NULL);
     while (!stop) {
-        iec104_server_poll(server, 100); /* receive, timers, answers, callbacks */
-        if (time(NULL) != last) {        /* once per second: new value, sent spontaneously */
+        st = iec104_server_poll(server, 100); /* receive, timers, answers, callbacks */
+        if (st != IEC104_OK) {
+            fprintf(stderr, "poll: %s\n", iec104_status_string(st));
+            break;
+        }
+        if (time(NULL) != last) { /* once per second: new value, sent spontaneously */
             last = time(NULL);
             value.value += 1.0;
-            iec104_server_update(server, 1, &value);
+            st = iec104_server_update(server, 1, &value);
+            if (st != IEC104_OK) { /* e.g. value out of range: the image keeps the old one */
+                fprintf(stderr, "update: %s\n", iec104_status_string(st));
+            }
         }
         fflush(stdout);
     }

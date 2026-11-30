@@ -58,25 +58,34 @@ int main(int argc, char** argv) {
     callbacks.on_object = on_object;
 
     iec104_client* client = NULL;
-    if (iec104_client_create(NULL, &callbacks, &client) != IEC104_OK ||
-        iec104_client_connect(client, host, port) != IEC104_OK) {
+    iec104_status st = iec104_client_create(NULL, &callbacks, &client);
+    if (st == IEC104_OK) {
+        st = iec104_client_connect(client, host, port);
+    }
+    if (st != IEC104_OK) {
+        fprintf(stderr, "connect: %s\n", iec104_status_string(st));
+        iec104_client_destroy(client); /* NULL is allowed */
         return 1;
     }
 
     int started = 0;
     int interrogated = 0;
     while (state != IEC104_LINK_CLOSED && !(interrogation_done && spontaneous >= 3)) {
-        iec104_client_poll(client, 100);
-        if (state == IEC104_LINK_STOPPED && !started) {
-            iec104_client_start(client); /* STARTDT */
+        st = iec104_client_poll(client, 100);
+        if (st == IEC104_OK && state == IEC104_LINK_STOPPED && !started) {
+            st = iec104_client_start(client); /* STARTDT */
             started = 1;
         }
-        if (state == IEC104_LINK_STARTED && !interrogated) {
-            iec104_client_interrogation(client, 1, 20); /* station 1, QOI 20 = all points */
+        if (st == IEC104_OK && state == IEC104_LINK_STARTED && !interrogated) {
+            st = iec104_client_interrogation(client, 1, 20); /* station 1, QOI 20 = all points */
             interrogated = 1;
         }
+        if (st != IEC104_OK) {
+            fprintf(stderr, "error: %s\n", iec104_status_string(st));
+            break;
+        }
     }
-    const int ok = state != IEC104_LINK_CLOSED;
+    const int ok = st == IEC104_OK && state != IEC104_LINK_CLOSED;
     iec104_client_destroy(client);
     return ok ? 0 : 1;
 }

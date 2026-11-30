@@ -133,7 +133,9 @@ if [ "$WITH_LIB60870" -eq 1 ]; then
     echo "==> lib60870-C nach ${THIRD_PARTY_DIR}/lib60870"
     mkdir -p "$THIRD_PARTY_DIR"
     if [ ! -d "${THIRD_PARTY_DIR}/lib60870/.git" ]; then
-        git clone --depth 1 https://github.com/mz-automation/lib60870.git \
+        # Fester Stand (wie testgegenstelle/), nicht der jeweils neueste Zweig.
+        git -c advice.detachedHead=false clone --depth 1 --branch v2.4.1 \
+            https://github.com/mz-automation/lib60870.git \
             "${THIRD_PARTY_DIR}/lib60870" || FAILED+=("lib60870 (clone)")
     fi
     if [ -d "${THIRD_PARTY_DIR}/lib60870/lib60870-C" ]; then
@@ -156,7 +158,8 @@ if [ "$WITH_AFLPP" -eq 1 ]; then
     echo "==> AFL++ nach ${AFLPP_DIR}"
     mkdir -p "$THIRD_PARTY_DIR"
     if [ ! -d "${AFLPP_DIR}/.git" ]; then
-        git clone --depth 1 https://github.com/AFLplusplus/AFLplusplus.git \
+        git -c advice.detachedHead=false clone --depth 1 --branch v4.40c \
+            https://github.com/AFLplusplus/AFLplusplus.git \
             "$AFLPP_DIR" || FAILED+=("AFL++ (clone)")
     fi
     if [ -f "${AFLPP_DIR}/Makefile" ]; then

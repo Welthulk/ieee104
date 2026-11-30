@@ -50,11 +50,12 @@ step "1. Repo nach $ZIEL"
 if [ "$SRC" = "$(cd "$ZIEL" 2>/dev/null && pwd)" ]; then
     echo "läuft bereits im Arbeitsordner"
 elif [ -d "$ZIEL/.git" ]; then
-    git -C "$ZIEL" -c safe.directory='*' pull --ff-only || { echo "git pull fehlgeschlagen"; exit 1; }
+    git -C "$ZIEL" -c safe.directory="$SRC" pull --ff-only || { echo "git pull fehlgeschlagen"; exit 1; }
 elif [ -d "$SRC/.git" ]; then
     mkdir -p "$(dirname "$ZIEL")"
-    # Ein Checkout unter /mnt/c gehört aus Sicht von Git einem anderen Nutzer.
-    git -c safe.directory='*' clone -q "$SRC" "$ZIEL" || { echo "git clone fehlgeschlagen"; exit 1; }
+    # Ein Checkout unter /mnt/c gehört aus Sicht von Git einem anderen Nutzer:
+    # nur diesen einen Ordner freigeben, nicht alle.
+    git -c safe.directory="$SRC" clone -q "$SRC" "$ZIEL" || { echo "git clone fehlgeschlagen"; exit 1; }
     echo "geholt aus $SRC"
 else
     mkdir -p "$ZIEL"
