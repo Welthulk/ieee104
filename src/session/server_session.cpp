@@ -148,6 +148,33 @@ bool ServerSession::known_station(std::uint16_t common_address, std::uint8_t typ
     return image.has_station(common_address) || commands.has_station(common_address);
 }
 
+bool ServerSession::overloaded(const codec::AsduHeader& header) {
+    // Bounded answer queue: a peer that sends requests faster than it
+    // acknowledges the answers gets no more answers until the queue drains.
+    if (queue_.size() < kQueueLimit) {
+        return false;
+    }
+    if (!overload_reported_ && observer_ != nullptr) {
+        observer_->overloaded(header);
+    }
+    overload_reported_ = true;
+    return true;
+}
+
+bool ServerSession::running(std::uint8_t type, const std::vector<std::uint16_t>& stations) const {
+    return std::any_of(stations.begin(), stations.end(),
+                       [&](std::uint16_t ca) { return running_.count({type, ca}) != 0U; });
+}
+
+void ServerSession::ends_request(std::uint8_t type, std::uint16_t station) {
+    // The termination just queued (if it could be encoded) ends the interrogation.
+    if (!queue_.empty() && queue_.back().points.empty() && queue_.back().event_id == 0U) {
+        queue_.back().ends_type = type;
+        queue_.back().ends_station = station;
+        running_.insert({type, station});
+    }
+}
+
 bool ServerSession::single_object(const codec::AsduHeader& header, const codec::DecodedAsdu& d,
                                   const std::uint8_t* asdu, std::size_t length) {
     if (d.object_count == 0U) {
@@ -194,6 +221,9 @@ bool ServerSession::handle(const std::uint8_t* asdu, std::size_t length,
     }
     if (d.type->direction == codec::Direction::Monitor) {
         return false; // data for the application
+    }
+    if (overloaded(header)) {
+        return true;
     }
     if (!single_object(header, d, asdu, length)) {
         return true;
@@ -278,6 +308,10 @@ void ServerSession::answer_interrogation(const codec::DecodedAsdu& d,
     // station interrogation answers with 20, group n with 20 + n.
     const unsigned group = o.qoi == kCotStation ? 0U : static_cast<unsigned>(o.qoi - kCotStation);
     const std::vector<std::uint16_t> stations = addressed_stations(h.common_address, station);
+    if (running(h.type_id, stations)) {
+        answer(asdu, length, kCotActivationCon, true); // E14: one at a time
+        return;
+    }
     for (const std::uint16_t ca : stations) {
         // Confirmation, data, termination, each with the address of the
         // station (also when the request used the broadcast address).
@@ -293,6 +327,7 @@ void ServerSession::answer_interrogation(const codec::DecodedAsdu& d,
 
         reply.cause = kCotActivationTerm;
         push_encoded(reply, o);
+        ends_request(h.type_id, ca);
     }
 }
 
@@ -315,6 +350,10 @@ void ServerSession::answer_counters(const codec::DecodedAsdu& d, const codec::In
     }
     const unsigned group = o.qcc.rqt == kAllCounters ? 0U : o.qcc.rqt;
     const std::vector<std::uint16_t> stations = addressed_stations(h.common_address, station);
+    if (running(h.type_id, stations)) {
+        answer(asdu, length, kCotActivationCon, true); // E14: one at a time
+        return;
+    }
     for (const std::uint16_t ca : stations) {
         codec::AsduHeader reply = h;
         reply.common_address = ca;
@@ -332,6 +371,7 @@ void ServerSession::answer_counters(const codec::DecodedAsdu& d, const codec::In
         }
         reply.cause = kCotActivationTerm;
         push_encoded(reply, o);
+        ends_request(h.type_id, ca);
     }
 }
 
@@ -585,7 +625,13 @@ void ServerSession::pump(AsduSender& sender) {
             if (item.event_id != 0U) {
                 sender.sent_event(item.event_id);
             }
+            if (item.ends_type != 0U) {
+                running_.erase({item.ends_type, item.ends_station}); // interrogation complete
+            }
             queue_.pop_front();
+            if (queue_.size() < kQueueLimit / 2U) {
+                overload_reported_ = false;
+            }
             continue;
         }
         if (!pump_job(item, sender)) {

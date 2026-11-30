@@ -61,6 +61,7 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | Schritt | Ergebnis |
 | --- | --- |
 | 1 (R4, R5, R6, R8) | erledigt 30.11.2026: E13 (negative Bestätigung bei mehreren Objekten/SQ); `add_point`/`update` prüfen Kodierbarkeit vor dem Abbild; Generalabfrage überspringt nur den fehlerhaften Punkt (Log); Gegendruck im Link (`input_room()`, kein POLLIN bei vollem Ausgabepuffer, Leeren je Block, 64 KiB je Runde bei TCP); neuer Schließgrund `IEC104_CLOSE_OVERFLOW`. Tests schlagen auf altem Code fehl |
+| 2 (R1, R3) | erledigt 30.11.2026: E14 (eine General-/Zählerabfrage je Verbindung und Station, sonst negativ); Warteschlange hart begrenzt, Anfragen darüber verworfen, Warnung einmal je Überlast; `iec104_server_set_max_connections()` (Default 16, darüber annehmen und schließen); EMFILE/ENFILE: Annehmen 1 s ausgesetzt. Offen: Schlüssel in der Konfigurationsdatei (bräuchte Feld in `iec104_config`, ABI) |
 
 ## 6. Definition of Done
 

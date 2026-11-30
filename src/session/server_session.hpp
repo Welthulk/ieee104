@@ -44,6 +44,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -120,6 +121,12 @@ class SessionObserver {
     /** @brief A point of an interrogation answer could not be encoded and was left out. */
     virtual void skipped_point(const codec::AsduHeader& header,
                                const codec::InformationObject& object) = 0;
+    /**
+     * @brief Requests are dropped because the answer queue is full (the peer
+     *        sends faster than it acknowledges). Reported once per overload,
+     *        with the first dropped request.
+     */
+    virtual void overloaded(const codec::AsduHeader& header) = 0;
 };
 
 /** @brief Counters of one session. */
@@ -194,7 +201,7 @@ class ServerSession {
     /** @brief Number of queued entries (ASDUs and interrogation jobs). */
     [[nodiscard]] std::size_t queued() const noexcept { return queue_.size(); }
 
-    /** @brief Upper bound of the queue for enqueue(); answers to requests ignore it. */
+    /** @brief Upper bound of the queue: for enqueue(), and requests beyond it are dropped. */
     static constexpr std::size_t kQueueLimit = 10000;
 
   private:
@@ -202,6 +209,8 @@ class ServerSession {
     struct Item {
         std::vector<std::uint8_t> asdu; // ready ASDU (if points is empty)
         std::uint64_t event_id{0};      // ready ASDU from the group buffer, 0 = none
+        std::uint8_t ends_type{0};      // termination of an interrogation of this type, 0 = none
+        std::uint16_t ends_station{0};  // ... for this station
         std::vector<Point> points;      // job: points still to send
         std::size_t next{0};            // job: index of the next point
         codec::AsduHeader header{};     // job: header of the data ASDUs
@@ -215,6 +224,10 @@ class ServerSession {
     // negatively) more than one object or SQ = 1 in control direction.
     bool single_object(const codec::AsduHeader& header, const codec::DecodedAsdu& d,
                        const std::uint8_t* asdu, std::size_t length);
+    // true (and reported once) if the answer queue is full: the request is dropped.
+    bool overloaded(const codec::AsduHeader& header);
+    [[nodiscard]] bool running(std::uint8_t type, const std::vector<std::uint16_t>& stations) const;
+    void ends_request(std::uint8_t type, std::uint16_t station);
     void push_encoded(const codec::AsduHeader& header, const codec::InformationObject& object);
     void push_job(const codec::AsduHeader& header, std::vector<Point> points);
     std::vector<std::uint8_t> mirror(const std::uint8_t* asdu, std::size_t length,
@@ -244,6 +257,10 @@ class ServerSession {
     codec::AsduProfile profile_;
     std::uint8_t originator_;
     std::deque<Item> queue_;
+    // Interrogations (type, station) whose termination is still queued: at most
+    // one per station and connection (docs/05_Normfragen_und_Festlegungen.md, E14).
+    std::set<std::pair<std::uint8_t, std::uint16_t>> running_;
+    bool overload_reported_{false}; // overloaded() already called for this overload
     bool init_sent_{false};
     SessionStats stats_{};
     SessionObserver* observer_{nullptr}; // of the request being handled

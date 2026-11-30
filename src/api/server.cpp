@@ -32,7 +32,9 @@
 #include "session/redundancy_group.hpp"
 #include "session/server_session.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -106,6 +108,10 @@ std::string address_of(const std::string& peer) {
 
 } // namespace
 
+namespace {
+constexpr apci::TimeMs kAcceptPauseMs = 1000; // pause of accept() without file descriptors
+} // namespace
+
 struct iec104_server : api::CallbackSink, session::CommandHandler, session::SessionObserver {
     iec104_server(const apci::ApciConfig& c, const iec104_link_config& link,
                   const iec104_callbacks* cb) noexcept
@@ -116,6 +122,8 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
     codec::AsduProfile profile;
     std::uint8_t originator;
     transport::Socket listener;
+    std::size_t max_connections{IEC104_DEFAULT_MAX_CONNECTIONS};
+    apci::TimeMs accept_paused_until{0};        // no accept before (out of file descriptors)
     std::shared_ptr<transport::TlsContext> tls; // NULL = plain TCP; for new connections
     std::vector<std::unique_ptr<transport::Link>> links;
     std::map<std::uint32_t, Peer> peers;
@@ -147,10 +155,24 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
     void accept_pending() noexcept {
         for (;;) {
             transport::Socket s;
-            if (transport::accept_tcp(listener, s) != IEC104_OK) {
+            const iec104_status accepted = transport::accept_tcp(listener, s);
+            if (accepted != IEC104_OK) {
+                if (accepted == IEC104_ERR_IO && (errno == EMFILE || errno == ENFILE)) {
+                    // The listener stays readable: without a pause, poll() would
+                    // return at once on every round (busy loop).
+                    accept_paused_until = transport::monotonic_ms() + kAcceptPauseMs;
+                    logger().write(IEC104_LOG_WARNING, 0,
+                                   "no file descriptors left: accepting paused for 1 s");
+                }
                 return;
             }
             const std::string from = transport::peer_address(s);
+            if (links.size() >= max_connections) {
+                logger().write(IEC104_LOG_WARNING, 0,
+                               "connection from " + from + " rejected: already " +
+                                   std::to_string(links.size()) + " connections (maximum)");
+                continue; // the socket closes here
+            }
             const std::uint32_t group = assign_group(address_of(from));
             if (group == 0U) {
                 // Not a controlling station of any group (also an address allow-list).
@@ -432,6 +454,13 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
         }
     }
 
+    void overloaded(const codec::AsduHeader& header) override {
+        logger().write(IEC104_LOG_WARNING, current_connection,
+                       "answer queue full: requests dropped (first: type " +
+                           std::to_string(header.type_id) +
+                           "); the peer sends faster than it acknowledges");
+    }
+
     void skipped_point(const codec::AsduHeader& header,
                        const codec::InformationObject& object) override {
         logger().write(IEC104_LOG_WARNING, current_connection,
@@ -525,13 +554,32 @@ uint16_t iec104_server_port(const iec104_server* server) {
                                                            : 0U;
 }
 
+iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t max) {
+    if (server == nullptr) {
+        return IEC104_ERR_INVALID_ARGUMENT;
+    }
+    if (max == 0U || max > 65535U) {
+        return IEC104_ERR_OUT_OF_RANGE;
+    }
+    server->max_connections = max;
+    return IEC104_OK;
+}
+
 iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     short listener_revents = 0;
-    const iec104_status st =
-        api::poll_links(server->links, &server->listener, timeout_ms, *server, listener_revents);
+    // While accepting is paused (no file descriptors), the listener is left out.
+    const apci::TimeMs now = transport::monotonic_ms();
+    const bool paused = now < server->accept_paused_until;
+    int wait = timeout_ms;
+    if (paused && timeout_ms > 0) {
+        wait = static_cast<int>(std::min<apci::TimeMs>(server->accept_paused_until - now,
+                                                       static_cast<apci::TimeMs>(timeout_ms)));
+    }
+    const iec104_status st = api::poll_links(server->links, paused ? nullptr : &server->listener,
+                                             wait, *server, listener_revents);
     if (st == IEC104_OK && (listener_revents & POLLIN) != 0) {
         server->accept_pending();
     }

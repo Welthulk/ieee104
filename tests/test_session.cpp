@@ -683,3 +683,44 @@ TEST(ServerSession, UnencodablePointDoesNotHideOthers) {
     EXPECT_EQ(ioas, (std::vector<std::uint32_t>{10, 11, 12, 13}));
     EXPECT_EQ(a.back().header.cause, 10U); // termination still follows
 }
+
+// Rule (E14): per connection and station one interrogation at a time. A second
+// one while the first is still being answered is confirmed negatively; once
+// the termination of the first went out, a new one is accepted again (before,
+// every request queued its own copy of the image without limit).
+TEST(ServerSession, OneInterrogationAtATime) {
+    Fixture f;
+    const auto gi = request(100, 6, 1, qoi(20));
+    ASSERT_TRUE(f.session.handle(gi.data(), gi.size(), f.station(), f.handler));
+    ASSERT_TRUE(f.session.handle(gi.data(), gi.size(), f.station(), f.handler)); // not pumped yet
+    f.session.pump(f.sender);
+    auto a = decode_all(f.sender);
+    std::size_t negative = 0;
+    std::size_t terminations = 0;
+    for (const Answer& x : a) {
+        negative += x.header.negative ? 1U : 0U;
+        terminations += x.header.cause == 10U ? 1U : 0U;
+    }
+    EXPECT_EQ(negative, 1U);
+    EXPECT_EQ(terminations, 1U);
+    f.sender.sent.clear();
+    a = f.run(gi); // the first is complete: accepted again
+    EXPECT_FALSE(a.front().header.negative);
+    EXPECT_EQ(a.back().header.cause, 10U);
+}
+
+// Rule: the answer queue is bounded. A peer that sends requests but takes no
+// answers (window full) cannot grow it beyond the limit.
+TEST(ServerSession, AnswerQueueIsBounded) {
+    Fixture f;
+    f.sender.budget = 0; // nothing can be sent
+    codec::InformationObject read{};
+    read.ioa = 100;
+    const auto r = request(102, 5, 1, read);
+    for (int i = 0; i < 30000; ++i) {
+        (void)f.session.handle(r.data(), r.size(), f.station(), f.handler);
+        f.session.pump(f.sender);
+    }
+    EXPECT_LE(f.session.queued(), ServerSession::kQueueLimit);
+    EXPECT_GE(f.session.queued(), ServerSession::kQueueLimit - 1U);
+}

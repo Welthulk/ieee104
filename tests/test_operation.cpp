@@ -12,12 +12,15 @@
 
 #include <arpa/inet.h>
 #include <array>
+#include <chrono>
 #include <cstdio>
+#include <fcntl.h>
 #include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <netinet/in.h>
 #include <string>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
@@ -489,4 +492,79 @@ TEST(Operation, BurstOfFramesKeepsConnection) {
 TEST(Operation, OverflowHasItsOwnCloseReason) {
     EXPECT_STREQ(iec104_close_reason_string(IEC104_CLOSE_OVERFLOW),
                  "output overflow (peer does not read)");
+}
+
+namespace {
+int connect_local(uint16_t port) {
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (fd >= 0 && ::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0) {
+        ::close(fd);
+        return -1;
+    }
+    return fd;
+}
+} // namespace
+
+// Rule: at most the configured number of connections; one beyond is accepted
+// and closed at once (review finding R3).
+TEST(Operation, MaximumConnections) {
+    iec104_server* server = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &server), IEC104_OK);
+    EXPECT_EQ(iec104_server_set_max_connections(server, 0), IEC104_ERR_OUT_OF_RANGE);
+    ASSERT_EQ(iec104_server_set_max_connections(server, 2), IEC104_OK);
+    ASSERT_EQ(iec104_server_listen(server, "127.0.0.1", 0), IEC104_OK);
+    const uint16_t port = iec104_server_port(server);
+    std::array<int, 3> fds{};
+    for (int& fd : fds) {
+        fd = connect_local(port);
+        ASSERT_GE(fd, 0);
+        for (int i = 0; i < 20; ++i) {
+            (void)iec104_server_poll(server, 1);
+        }
+    }
+    EXPECT_EQ(iec104_server_connection_count(server), 2U);
+    std::array<unsigned char, 16> buf{};
+    ssize_t n = -1;
+    for (int i = 0; i < 100 && n < 0; ++i) {
+        (void)iec104_server_poll(server, 1);
+        n = ::recv(fds[2], buf.data(), buf.size(), MSG_DONTWAIT);
+    }
+    EXPECT_EQ(n, 0); // the third one was closed
+    for (const int fd : fds) {
+        ::close(fd);
+    }
+    iec104_server_destroy(server);
+}
+
+// Rule: without file descriptors (EMFILE) the server pauses accepting instead
+// of returning from poll() at once on every round (review finding R3).
+TEST(Operation, NoBusyLoopWithoutFileDescriptors) {
+    iec104_server* server = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &server), IEC104_OK);
+    ASSERT_EQ(iec104_server_listen(server, "127.0.0.1", 0), IEC104_OK);
+    const int client = connect_local(iec104_server_port(server)); // waits in the backlog
+    ASSERT_GE(client, 0);
+    // Soft limit of this test process only: the next descriptor cannot be opened.
+    rlimit old{};
+    ASSERT_EQ(::getrlimit(RLIMIT_NOFILE, &old), 0);
+    const int probe = ::open("/dev/null", O_RDONLY);
+    ASSERT_GE(probe, 0);
+    ::close(probe);
+    rlimit low = old;
+    low.rlim_cur = static_cast<rlim_t>(probe);
+    ASSERT_EQ(::setrlimit(RLIMIT_NOFILE, &low), 0);
+    int rounds = 0;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+    while (std::chrono::steady_clock::now() < end) {
+        (void)iec104_server_poll(server, 20);
+        ++rounds;
+    }
+    ASSERT_EQ(::setrlimit(RLIMIT_NOFILE, &old), 0);
+    EXPECT_LT(rounds, 40) << "poll() returned at once: busy loop";
+    ::close(client);
+    iec104_server_destroy(server);
 }

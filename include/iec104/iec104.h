@@ -661,6 +661,23 @@ IEC104_API iec104_status iec104_server_send_asdu(iec104_server* server, uint32_t
 /** @brief Number of open connections. */
 IEC104_API size_t iec104_server_connection_count(const iec104_server* server);
 
+/** @brief Default of iec104_server_set_max_connections(). */
+#define IEC104_DEFAULT_MAX_CONNECTIONS 16
+
+/**
+ * @brief Upper bound of open connections (default IEC104_DEFAULT_MAX_CONNECTIONS).
+ *
+ * A connection beyond it is accepted and closed at once, with a warning in the
+ * log, so that it does not stay in the backlog. When the process has no file
+ * descriptors left (EMFILE, ENFILE), the server stops accepting for one second
+ * instead of retrying in a busy loop. Since 1.1.
+ *
+ * @param server The server.
+ * @param max    1..65535.
+ * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE for 0.
+ */
+IEC104_API iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t max);
+
 /** @brief What happens when an event arrives at a full event buffer. */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
 typedef enum iec104_overflow {

@@ -1,6 +1,6 @@
 # Normfragen und Festlegungen
 
-Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stellen zu N1–N13 sind mit `TODO(norm)` markiert; E1–E13 sind technische Festlegungen. Belege: `docs/02_Technik_und_Quellen.md`, `docs/03_Quellen_APCI.md`.
+Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stellen zu N1–N13 sind mit `TODO(norm)` markiert; E1–E14 sind technische Festlegungen. Belege: `docs/02_Technik_und_Quellen.md`, `docs/03_Quellen_APCI.md`.
 
 ## Normfragen
 
@@ -37,3 +37,4 @@ Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stell
 | E11 | Wegeredundanz der Leitstelle (kein Verfahren der Norm): mehrere Wege zu Stationen mit demselben Prozess, alle gestartet. Führend ist der erste gestartete Weg; nur er wird zugestellt. Verlässt er „gestartet“, übernimmt der nächste gestartete. Die mitlaufenden Wege puffern Meldungen für ein Zeitfenster (Standard t1 + t3 + 5 s); beim Umschalten wird je Datenpunkt nachgeliefert, was nach dem zuletzt zugestellten Wert kam (gleicher Wert und Qualität, Empfang innerhalb 500 ms, Zeitmarke nicht verglichen), danach Generalabfrage auf dem neuen Weg. Kein Zurückschalten (Option) | Ein stiller Ausfall wird erst nach t1 bzw. t3 + t1 erkannt; ohne Nachlauf fehlten der Anwendung die Meldungen dieser Zeit. Doppelte sind um den Ausfall möglich, Verluste nicht, solange das Fenster die Erkennungszeit deckt |
 | E12 | Befehle bei Wegeredundanz: nur über den führenden Weg; ein beim Umschalten offener Befehl endet mit CONNECTION_LOST und wird nicht wiederholt; Uhrzeit an alle gestarteten Wege | Ein unbestätigter Befehl kann schon ausgeführt sein; Wiederholen könnte doppelt schalten. Die Auswahl (Select) gilt je Verbindung |
 | E13 | Anfrage in Steuerrichtung (Befehl, Abfrage, Uhrzeit, Test) mit mehr als einem Objekt oder SQ = 1: negative Bestätigung der ganzen ASDU (Ursache 7 bzw. 9), die Anwendung wird nicht gefragt | Nur das erste Objekt auszuführen und alle zu bestätigen, würde der Leitstelle eine Ausführung melden, die nicht stattfand |
+| E14 | Generalabfrage und Zählerabfrage: je Verbindung und Station höchstens eine zugleich; eine weitere, bevor die Beendigung der laufenden gesendet ist, wird negativ bestätigt. Anfragen, für deren Antwort die Warteschlange (10 000 Einträge) keinen Platz hat, werden verworfen (Warnung im Log) | Sonst könnte eine Gegenstelle, die Anfragen schickt und Antworten nicht quittiert, den Speicher der Station beliebig füllen |

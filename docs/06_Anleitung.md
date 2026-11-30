@@ -398,4 +398,7 @@ if (cfg.use_tls) iec104_client_set_tls(client, &cfg.tls);
 | `IEC104_ERR_WOULD_BLOCK` beim Senden: pollen und erneut senden | Fenster k voll |
 | Zeiger in Callbacks gelten nur während des Aufrufs | Puffer der Library |
 | Zeitmarken: UTC | `iec104_time` hat keine Zeitzone (N13) |
+| Höchstens 16 Verbindungen je Station, änderbar mit `iec104_server_set_max_connections()` | Schutz vor zu vielen Verbindungen; weitere werden angenommen und sofort geschlossen |
+| Je Verbindung und Station läuft eine Generalabfrage bzw. Zählerabfrage zugleich; die Antwort-Warteschlange ist begrenzt | Speicher bleibt begrenzt, auch bei einer Gegenstelle, die nicht quittiert (E14) |
+| Liest die Gegenstelle ihre Antworten nicht ab, liest die Library von ihr nicht weiter (Gegendruck) | kein unbegrenzter Puffer; ein Überlauf schließt mit `IEC104_CLOSE_OVERFLOW` |
 | TLS: `peer_name` oder `peer_fingerprint` setzen, wenn die CA auch andere Stationen ausstellt | sonst wird jedes gültige Zertifikat der CA angenommen |
