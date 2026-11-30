@@ -1,6 +1,6 @@
 # Normfragen und Festlegungen
 
-Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stellen zu N1–N13 sind mit `TODO(norm)` markiert; E1–E14 sind technische Festlegungen. Belege: `docs/02_Technik_und_Quellen.md`, `docs/03_Quellen_APCI.md`.
+Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stellen zu N1–N13 sind mit `TODO(norm)` markiert; E1–E16 sind technische Festlegungen. Belege: `docs/02_Technik_und_Quellen.md`, `docs/03_Quellen_APCI.md`.
 
 ## Normfragen
 
@@ -38,3 +38,5 @@ Stand: 30.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 mit AMD1:2016. Code-Stell
 | E12 | Befehle bei Wegeredundanz: nur über den führenden Weg; ein beim Umschalten offener Befehl endet mit CONNECTION_LOST und wird nicht wiederholt; Uhrzeit an alle gestarteten Wege | Ein unbestätigter Befehl kann schon ausgeführt sein; Wiederholen könnte doppelt schalten. Die Auswahl (Select) gilt je Verbindung |
 | E13 | Anfrage in Steuerrichtung (Befehl, Abfrage, Uhrzeit, Test) mit mehr als einem Objekt oder SQ = 1: negative Bestätigung der ganzen ASDU (Ursache 7 bzw. 9), die Anwendung wird nicht gefragt | Nur das erste Objekt auszuführen und alle zu bestätigen, würde der Leitstelle eine Ausführung melden, die nicht stattfand |
 | E14 | Generalabfrage und Zählerabfrage: je Verbindung und Station höchstens eine zugleich; eine weitere, bevor die Beendigung der laufenden gesendet ist, wird negativ bestätigt. Anfragen, für deren Antwort die Warteschlange (10 000 Einträge) keinen Platz hat, werden verworfen (Warnung im Log) | Sonst könnte eine Gegenstelle, die Anfragen schickt und Antworten nicht quittiert, den Speicher der Station beliebig füllen |
+| E15 | STARTDT act, während die Station ein STOPDT noch nicht bestätigt hat: strikt Protokollfehler (Verbindung schließt), tolerant wird das Anhalten abgebrochen und STARTDT bestätigt | Vorher wurde STARTDT bestätigt, der Zustand blieb aber „STOPDT läuft“; Leitstelle und Station sahen verschiedene Zustände |
+| E16 | Höchste Befehlsverzögerung (Nachtrag 1): eine Zeitmarke, die mehr als die Höchstverzögerung **in der Zukunft** liegt, wird wie eine zu alte verworfen; kleinere Abweichungen der Uhren gehen durch | Sonst ließe eine falsch gehende Uhr der Leitstelle jeden Befehl durch die Prüfung; die Normlage bleibt offen (N6) |

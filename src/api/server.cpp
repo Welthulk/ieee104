@@ -123,6 +123,7 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
     std::uint8_t originator;
     transport::Socket listener;
     std::size_t max_connections{IEC104_DEFAULT_MAX_CONNECTIONS};
+    bool polling{false};                        // inside iec104_server_poll() (see PollGuard)
     apci::TimeMs accept_paused_until{0};        // no accept before (out of file descriptors)
     std::shared_ptr<transport::TlsContext> tls; // NULL = plain TCP; for new connections
     std::vector<std::unique_ptr<transport::Link>> links;
@@ -287,6 +288,79 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
             rejected = add_event(id, *group, asdu, length) != IEC104_OK || rejected;
         }
         return rejected ? IEC104_ERR_WOULD_BLOCK : IEC104_OK;
+    }
+
+    using AsduList = std::vector<std::vector<std::uint8_t>>;
+
+    // All ASDUs of one iec104_server_send() call, or none: capacity is checked
+    // first, so that a retry after IEC104_ERR_WOULD_BLOCK never duplicates.
+    iec104_status enqueue_all(std::uint32_t connection, const AsduList& asdus, std::uint8_t cause) {
+        iec104_status st = IEC104_ERR_WRONG_STATE; // also: no group, nobody to send to
+        if (connection != 0U) {
+            st = enqueue_on(connection, asdus);
+        } else if (!groups.empty()) {
+            st = cause == kCotPeriodic || cause == kCotBackground ? enqueue_cyclic(asdus)
+                                                                  : enqueue_events(asdus);
+        }
+        pump_all();
+        return st;
+    }
+
+    static void enqueue_into(session::ServerSession& session, const AsduList& asdus) {
+        for (const auto& a : asdus) {
+            (void)session.enqueue(a.data(), a.size());
+        }
+    }
+
+    // One connection: all into its queue, or nothing.
+    iec104_status enqueue_on(std::uint32_t connection, const AsduList& asdus) {
+        const transport::Link* link = find(connection);
+        const auto it = peers.find(connection);
+        if (link == nullptr || link->state() != apci::State::Started || it == peers.end()) {
+            return IEC104_ERR_WRONG_STATE;
+        }
+        if (!it->second.session.can_take(asdus.size())) {
+            return IEC104_ERR_WOULD_BLOCK;
+        }
+        enqueue_into(it->second.session, asdus);
+        return IEC104_OK;
+    }
+
+    // Cyclic data (not buffered): each active connection gets the whole call or,
+    // without room, nothing (the next cycle brings the values again).
+    iec104_status enqueue_cyclic(const AsduList& asdus) {
+        bool active = false;
+        bool sent = false;
+        for (const auto& [id, group] : groups) {
+            const auto it = peers.find(group->active());
+            if (it == peers.end()) {
+                continue;
+            }
+            active = true;
+            if (it->second.session.can_take(asdus.size())) {
+                enqueue_into(it->second.session, asdus);
+                sent = true;
+            }
+        }
+        if (sent) {
+            return IEC104_OK;
+        }
+        return active ? IEC104_ERR_WOULD_BLOCK : IEC104_ERR_WRONG_STATE;
+    }
+
+    // Events: into every group, or (a group set to reject has no room) into none.
+    iec104_status enqueue_events(const AsduList& asdus) {
+        for (const auto& [id, group] : groups) {
+            if (!group->can_take(asdus.size())) {
+                return IEC104_ERR_WOULD_BLOCK;
+            }
+        }
+        for (const auto& [id, group] : groups) {
+            for (const auto& a : asdus) {
+                (void)add_event(id, *group, a.data(), a.size());
+            }
+        }
+        return IEC104_OK;
     }
 
     // Puts an event into one group and queues it on the group's active connection.
@@ -571,6 +645,10 @@ iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) noexcept
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
+    const api::PollGuard guard(server->polling);
+    if (!guard.entered()) {
+        return IEC104_ERR_WRONG_STATE; // called from a callback of this poll
+    }
     short listener_revents = 0;
     // While accepting is paused (no file descriptors), the listener is left out.
     const apci::TimeMs now = transport::monotonic_ms();
@@ -822,9 +900,10 @@ iec104_status iec104_server_send(iec104_server* server, uint32_t connection,
     h.cause = cause;
     h.originator = server->originator;
     h.common_address = common_address;
+    // Encode everything first, then queue all of it or nothing.
+    iec104_server::AsduList asdus;
     const codec::InformationObject* next = list.data();
     std::size_t remaining = count;
-    iec104_status result = IEC104_OK;
     while (remaining > 0U) {
         std::array<std::uint8_t, codec::kMaxAsduLength> buf{};
         std::size_t n = 0;
@@ -834,14 +913,11 @@ iec104_status iec104_server_send(iec104_server* server, uint32_t connection,
         if (st != IEC104_OK) {
             return st;
         }
-        result = server->enqueue(connection, buf.data(), n, cause);
-        if (result != IEC104_OK) {
-            return result;
-        }
+        asdus.emplace_back(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(n));
         next += used;
         remaining -= used;
     }
-    return result;
+    return server->enqueue_all(connection, asdus, cause);
 }
 
 void iec104_server_set_log(iec104_server* server, iec104_log_level max_level, iec104_log_fn fn,

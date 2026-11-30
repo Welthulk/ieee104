@@ -128,6 +128,11 @@ class RedundancyGroup {
         std::uint32_t dropped_queued_on{0}; ///< ... queued in this session (0: not queued).
     };
 
+    /** @brief true if @p n more events fit without rejecting any (always with DropOldest). */
+    [[nodiscard]] bool can_take(std::size_t n) const noexcept {
+        return config_.overflow != Overflow::Reject || buffer_.size() + n <= config_.capacity;
+    }
+
     /** @brief Adds an event (Pending). */
     Added add(const std::uint8_t* asdu, std::size_t length);
 

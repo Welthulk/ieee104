@@ -15,6 +15,7 @@
 #include <cstring>
 #include <gtest/gtest.h>
 #include <string>
+#include <vector>
 
 // Rule: the version string reported by the built library (CMakeLists.txt,
 // project VERSION) matches the IEC104_VERSION_* macros in iec104.h.
@@ -82,3 +83,73 @@ static_assert(noexcept(iec104_version_string()), "C API must be noexcept");
 static_assert(noexcept(iec104_server_poll(nullptr, 0)), "C API must be noexcept");
 static_assert(noexcept(iec104_client_connect_paths(nullptr, nullptr, 0, nullptr)),
               "C API must be noexcept");
+
+// Rule: times are checked field by field; a time out of range gives 0 or
+// OUT_OF_RANGE, never a plausible-looking number (review finding R9).
+TEST(Api, TimeFieldsAreChecked) {
+    iec104_time t{};
+    t.year = 2026;
+    t.month = 11;
+    t.day = 30;
+    t.hour = 12;
+    EXPECT_EQ(iec104_time_check(&t), IEC104_OK);
+    EXPECT_GT(iec104_time_to_unix_ms(&t), 0);
+    iec104_time bad = t;
+    bad.month = 13;
+    bad.day = 40;
+    bad.hour = 99;
+    bad.second = 200;
+    EXPECT_EQ(iec104_time_check(&bad), IEC104_ERR_OUT_OF_RANGE);
+    EXPECT_EQ(iec104_time_to_unix_ms(&bad), 0); // the review saw 1802487663392 here
+    for (const auto set :
+         {+[](iec104_time& x) { x.month = 0; }, +[](iec104_time& x) { x.hour = 24; },
+          +[](iec104_time& x) { x.minute = 60; }, +[](iec104_time& x) { x.millisecond = 1000; },
+          +[](iec104_time& x) { x.year = 2100; }}) {
+        iec104_time x = t;
+        set(x);
+        EXPECT_EQ(iec104_time_check(&x), IEC104_ERR_OUT_OF_RANGE);
+    }
+    EXPECT_EQ(iec104_time_check(nullptr), IEC104_ERR_INVALID_ARGUMENT);
+}
+
+// Rule: a short float value outside the float range is rejected instead of
+// going out as infinity (review finding R9).
+TEST(Api, FloatOutOfRangeRejected) {
+    iec104_server* s = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &s), IEC104_OK);
+    iec104_object f{};
+    f.type = 13;
+    f.ioa = 1;
+    f.value = 1e300;
+    EXPECT_EQ(iec104_server_add_point(s, 1, &f, 1), IEC104_ERR_OUT_OF_RANGE);
+    f.value = 3.0e38;
+    EXPECT_EQ(iec104_server_add_point(s, 1, &f, 1), IEC104_OK);
+    iec104_server_destroy(s);
+}
+
+// Rule: iec104_server_send() queues all ASDUs of a call or none, so that a
+// retry after WOULD_BLOCK cannot duplicate anything (review finding R7).
+TEST(Api, SendIsAllOrNothing) {
+    iec104_server* s = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &s), IEC104_OK);
+    iec104_group_config g{};
+    iec104_group_config_init(&g);
+    g.buffer_size = 10;
+    g.overflow = IEC104_OVERFLOW_REJECT;
+    uint32_t group = 0;
+    ASSERT_EQ(iec104_server_add_group(s, &g, &group), IEC104_OK);
+    std::vector<iec104_object> many(1000); // about 34 ASDUs: more than the buffer holds
+    for (std::size_t i = 0; i < many.size(); ++i) {
+        many[i].type = 13;
+        many[i].ioa = static_cast<uint32_t>(i + 1U);
+    }
+    EXPECT_EQ(iec104_server_send(s, 0, 1, IEC104_COT_SPONTANEOUS, many.data(), many.size()),
+              IEC104_ERR_WOULD_BLOCK);
+    iec104_group_stats st{};
+    ASSERT_EQ(iec104_server_get_group_stats(s, group, &st), IEC104_OK);
+    EXPECT_EQ(st.buffered, 0U); // nothing taken (before: the first 10 ASDUs)
+    EXPECT_EQ(iec104_server_send(s, 0, 1, IEC104_COT_SPONTANEOUS, many.data(), 50), IEC104_OK);
+    ASSERT_EQ(iec104_server_get_group_stats(s, group, &st), IEC104_OK);
+    EXPECT_EQ(st.buffered, 2U); // 50 short floats: two ASDUs
+    iec104_server_destroy(s);
+}

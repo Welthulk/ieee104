@@ -16,6 +16,7 @@
 #include "iec104/iec104.h"
 
 #include <cerrno>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -52,9 +53,13 @@ iec104_status parse_uint(const std::string& text, unsigned long hi, unsigned lon
 
 /** @brief Seconds (fractions allowed) -> milliseconds, at most 48 h. */
 iec104_status parse_seconds(const std::string& text, std::uint32_t& ms) {
-    char* end = nullptr;
-    const double s = std::strtod(text.c_str(), &end);
-    if (text.empty() || *end != '\0' || !std::isfinite(s)) {
+    // std::from_chars does not depend on the locale: "1.5" is 1.5 s also in a
+    // process running with a German locale (strtod would stop at the point).
+    double s = 0.0;
+    const char* begin = text.data();
+    const char* end = begin + text.size();
+    const std::from_chars_result r = std::from_chars(begin, end, s);
+    if (text.empty() || r.ec != std::errc{} || r.ptr != end || !std::isfinite(s)) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     if (s < 0.0 || s > 48.0 * 3600.0) {

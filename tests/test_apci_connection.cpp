@@ -212,6 +212,36 @@ TEST(ApciConnection, ServerStopPendingUntilAcknowledged) {
     EXPECT_EQ(p.server.conn.state(), State::Stopped);
 }
 
+// Rule E15: STARTDT act while the server has not confirmed a STOPDT yet.
+// Strict: protocol error, the connection closes. Tolerant: the stop is
+// abandoned, STARTDT is confirmed and the state is STARTED again (before, the
+// confirmation was sent while the state stayed StopPending).
+TEST(ApciConnection, StartDtDuringStopPending) {
+    for (const bool strict : {true, false}) {
+        SCOPED_TRACE(strict ? "strict" : "tolerant");
+        apci::ApciConfig server_config;
+        server_config.role = apci::Role::Controlled;
+        server_config.strict = strict;
+        Pair p({}, server_config);
+        p.start();
+        ASSERT_EQ(p.server.conn.send_asdu(kAsdu.data(), kAsdu.size(), p.now), IEC104_OK);
+        (void)output(p.server);
+        feed(p.server, {0x68, 0x04, 0x13, 0x00, 0x00, 0x00}, p.now); // STOPDT act
+        ASSERT_EQ(p.server.conn.state(), State::StopPending);
+        feed(p.server, {0x68, 0x04, 0x07, 0x00, 0x00, 0x00}, p.now); // STARTDT act
+        if (strict) {
+            EXPECT_EQ(p.server.conn.state(), State::Closed);
+        } else {
+            EXPECT_EQ(p.server.conn.state(), State::Started);
+            EXPECT_EQ(output(p.server),
+                      (std::vector<std::uint8_t>{0x68, 0x04, 0x0B, 0x00, 0x00, 0x00})); // con
+            feed(p.server, s_frame(1), p.now); // the stop does not come back
+            EXPECT_EQ(p.server.conn.state(), State::Started);
+            EXPECT_TRUE(output(p.server).empty());
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Sequence numbers and acknowledgement
 // ---------------------------------------------------------------------------

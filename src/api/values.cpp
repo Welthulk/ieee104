@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 
 namespace iec104::api {
 namespace {
@@ -46,6 +47,13 @@ enum class Kind : std::uint8_t {
     ResetProcess,         // 105
     TestWithTime,         // 107
 };
+
+// A finite double beyond the float range would go out as infinity; infinity
+// and NaN given as such are passed on unchanged.
+bool fits_float(double v) noexcept {
+    return !std::isfinite(v) ||
+           std::fabs(v) <= static_cast<double>(std::numeric_limits<float>::max());
+}
 
 Kind kind_of(std::uint8_t type) noexcept {
     switch (type) {
@@ -207,6 +215,9 @@ iec104_status monitor_to_codec(Kind kind, const iec104_object& in,
         o.qds = in.quality;
         break;
     case Kind::ShortFloat:
+        if (!fits_float(in.value)) {
+            return range;
+        }
         o.r32 = static_cast<float>(in.value);
         o.qds = in.quality;
         break;
@@ -267,6 +278,9 @@ iec104_status control_to_codec(Kind kind, const iec104_object& in,
         o.qos = codec::Qos{in.qualifier, in.select != 0U};
         break;
     case Kind::SetFloat:
+        if (!fits_float(in.value)) {
+            return range;
+        }
         o.r32 = static_cast<float>(in.value);
         o.qos = codec::Qos{in.qualifier, in.select != 0U};
         break;
@@ -581,17 +595,19 @@ iec104_status iec104_decode_asdu(const iec104_link_config* config, const uint8_t
 }
 
 int64_t iec104_time_to_unix_ms(const iec104_time* time) noexcept {
-    if (time == nullptr || time->year < 2000U) {
-        return 0;
+    iec104::codec::Cp56Time2a t{};
+    if (time == nullptr || iec104::api::to_cp56(*time, t) != IEC104_OK) {
+        return 0; // a field out of range: no plausible-looking number
+    }
+    return iec104::codec::to_unix_ms(t);
+}
+
+iec104_status iec104_time_check(const iec104_time* time) noexcept {
+    if (time == nullptr) {
+        return IEC104_ERR_INVALID_ARGUMENT;
     }
     iec104::codec::Cp56Time2a t{};
-    t.year = static_cast<std::uint8_t>(time->year - 2000U);
-    t.month = time->month;
-    t.day_of_month = time->day;
-    t.hour = time->hour;
-    t.minute = time->minute;
-    t.milliseconds = static_cast<std::uint16_t>((time->second * 1000U) + time->millisecond);
-    return iec104::codec::to_unix_ms(t);
+    return iec104::api::to_cp56(*time, t);
 }
 
 } // extern "C"

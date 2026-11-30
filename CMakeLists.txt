@@ -114,6 +114,18 @@ target_compile_definitions(iec104_objects PRIVATE IEC104_BUILDING_LIBRARY
     IEC104_VERSION_STRING="${PROJECT_VERSION}")
 # Core rules: no exceptions, no RTTI (see docs/02_Technik_und_Quellen.md, "Sprache und Architektur")
 target_compile_options(iec104_objects PRIVATE -fno-exceptions -fno-rtti)
+# Hardening: stack protector always; _FORTIFY_SOURCE only with optimization
+# (and not with the sanitizers, which replace the same functions); the
+# assertions of the C++ standard library in debug builds.
+option(IEC104_HARDENING "Hardening flags for the library" ON)
+if(IEC104_HARDENING)
+    target_compile_options(iec104_objects PRIVATE -fstack-protector-strong
+        $<$<CONFIG:Debug>:-D_GLIBCXX_ASSERTIONS>)
+    if(NOT IEC104_ENABLE_SANITIZERS AND NOT IEC104_BUILD_FUZZERS)
+        target_compile_options(iec104_objects PRIVATE
+            $<$<NOT:$<CONFIG:Debug>>:-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2>)
+    endif()
+endif()
 set_target_properties(iec104_objects PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     CXX_VISIBILITY_PRESET hidden
@@ -132,6 +144,9 @@ set_target_properties(iec104 PROPERTIES
     LINKER_LANGUAGE CXX
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR})
+if(IEC104_HARDENING AND BUILD_SHARED_LIBS)
+    target_link_options(iec104 PRIVATE -Wl,-z,relro,-z,now) # full RELRO
+endif()
 if(IEC104_TLS)
     # Exported as link-only dependency of a static library (find_dependency in iec104Config).
     target_link_libraries(iec104 PRIVATE OpenSSL::SSL OpenSSL::Crypto)

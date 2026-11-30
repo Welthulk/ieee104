@@ -272,6 +272,20 @@ void Connection::handle_u_frame(UFunction function, TimeMs now) noexcept {
             fail(CloseReason::UnexpectedFrame);
             return;
         }
+        if (state_ == State::StopPending) {
+            // STARTDT act before this side confirmed the STOPDT
+            // (docs/05_Normfragen_und_Festlegungen.md, E15): a protocol error in
+            // strict mode; tolerant: the stop is abandoned and data transfer goes on.
+            if (config_.strict) {
+                fail(CloseReason::UnexpectedFrame);
+                return;
+            }
+            stop_con_pending_ = false;
+            if (send_u(UFunction::StartDtCon, now)) {
+                set_state(State::Started);
+            }
+            return;
+        }
         if (send_u(UFunction::StartDtCon, now) && state_ == State::Stopped) {
             set_state(State::Started);
         }

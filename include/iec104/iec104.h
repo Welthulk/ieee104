@@ -351,8 +351,22 @@ IEC104_API iec104_status iec104_time_from_unix_ms(int64_t unix_ms,
                                                   iec104_time* out) IEC104_NOEXCEPT;
 
 /** @brief Converts an iec104_time taken as UTC into milliseconds since 1970.
- *  0 for NULL or a year before 2000. */
+ *  0 for NULL or a field out of range (see iec104_time_check()). */
 IEC104_API int64_t iec104_time_to_unix_ms(const iec104_time* time) IEC104_NOEXCEPT;
+
+/**
+ * @brief Checks every field of @p time against its range (year 2000..2099,
+ *        month 1..12, day 1..31, hour 0..23, minute 0..59, second 0..59,
+ *        millisecond 0..999, day of week 0..7). Since 1.1.
+ *
+ * Received times (on_object, on_command, e.g. a clock synchronization) are
+ * passed on as they came; the library does not reject them. An application
+ * that uses such a time checks it with this function first.
+ *
+ * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE
+ *         if a field is out of range. Calendar validity (31 February) is not checked.
+ */
+IEC104_API iec104_status iec104_time_check(const iec104_time* time) IEC104_NOEXCEPT;
 
 /** @brief Quality bits (QDS and the quality part of SIQ/DIQ). */
 #define IEC104_QUALITY_OVERFLOW 0x01U    /**< OV: value beyond the range of the representation. */
@@ -656,7 +670,9 @@ IEC104_API uint16_t iec104_server_port(const iec104_server* server) IEC104_NOEXC
  * @param server The server.
  * @param timeout_ms Maximum time to wait for activity; 0 = do not wait.
  *                   The call returns earlier when a timer is due.
- * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_IO if poll() fails.
+ * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_IO if poll() fails;
+ *         IEC104_ERR_WRONG_STATE if called from inside a callback of the same
+ *         handle (the poll that runs the callback is not finished yet).
  */
 IEC104_API iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) IEC104_NOEXCEPT;
 
@@ -900,6 +916,10 @@ IEC104_API iec104_status iec104_server_update(iec104_server* server, uint16_t co
  * @brief Sends objects of one type with a chosen cause (e.g. periodic, cause 1).
  *
  * Long lists are split into several ASDUs. Objects are not stored in the image.
+ * All ASDUs of one call are queued, or none: after IEC104_ERR_WOULD_BLOCK
+ * nothing went out, and the call can simply be repeated. With connection 0
+ * and cause 1 or 2, an active connection without room leaves out the whole
+ * call (cyclic data come again with the next cycle).
  *
  * | connection | cause | goes to |
  * |---|---|---|
@@ -989,6 +1009,10 @@ IEC104_API iec104_status iec104_client_create(const iec104_link_config* config,
  * @param client The client.
  * @param host Name or address of the server.
  * @param port TCP port, e.g. IEC104_DEFAULT_PORT.
+ * A host name is resolved here, synchronously: the call can block for the
+ * DNS lookup. The first address the resolver returns is used. A numeric
+ * address avoids both.
+ *
  * @return IEC104_OK; IEC104_ERR_WRONG_STATE if a connection exists;
  *         IEC104_ERR_INVALID_ARGUMENT if @p host is NULL or unknown;
  *         IEC104_ERR_IO if the connect fails at once.
@@ -1119,6 +1143,9 @@ IEC104_API iec104_status iec104_client_set_tls(iec104_client* client,
 /** @brief TLS details of the open connection (see iec104_server_get_tls_info()). */
 IEC104_API iec104_status iec104_client_get_tls_info(const iec104_client* client,
                                                     iec104_tls_info* out) IEC104_NOEXCEPT;
+
+/** @brief Closes the connection and frees the handle. NULL is ignored. */
+IEC104_API void iec104_client_destroy(iec104_client* client) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* Client with several paths (path redundancy)                               */
@@ -1346,9 +1373,6 @@ IEC104_API void iec104_config_init(iec104_config* config) IEC104_NOEXCEPT;
  */
 IEC104_API iec104_status iec104_config_load(const char* path, iec104_config* config,
                                             int* error_line) IEC104_NOEXCEPT;
-
-/** @brief Closes the connection and frees the handle. NULL is ignored. */
-IEC104_API void iec104_client_destroy(iec104_client* client) IEC104_NOEXCEPT;
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -91,6 +91,30 @@ bool copy_tls_info(const transport::Link& link, iec104_tls_info& out) noexcept;
 /** @brief Logs the violated recommendations of @p config (t2 < t1, w <= 2/3 k) as warnings. */
 void log_config_warnings(const apci::ApciConfig& config, const Logger& logger);
 
+/**
+ * @brief Marks a handle as polling while it lives; poll() of the same handle
+ *        from a callback would change the link list that is being walked.
+ */
+class PollGuard {
+  public:
+    explicit PollGuard(bool& flag) noexcept : flag_(flag), entered_(!flag) { flag_ = true; }
+    PollGuard(const PollGuard&) = delete;
+    PollGuard& operator=(const PollGuard&) = delete;
+    PollGuard(PollGuard&&) = delete;
+    PollGuard& operator=(PollGuard&&) = delete;
+    ~PollGuard() {
+        if (entered_) {
+            flag_ = false;
+        }
+    }
+    /** @brief false if the handle was already polling (nested call). */
+    [[nodiscard]] bool entered() const noexcept { return entered_; }
+
+  private:
+    bool& flag_;
+    bool entered_;
+};
+
 /** @brief Fills the link part of @p out from the state machine counters. */
 void copy_link_stats(const transport::Link& link, iec104_link_stats& out) noexcept;
 

@@ -505,8 +505,9 @@ TEST(ServerCommands, DirectUnknownAndWrongType) {
     EXPECT_TRUE(a[0].header.negative);
 }
 
-// Rule (amendment 1, N6): with a maximum delay, a time-tagged command older
-// than the maximum, or with an invalid time tag, is discarded without answer;
+// Rule (amendment 1, N6, E16): with a maximum delay, a time-tagged command older
+// than the maximum, further in the future than it, or with an invalid time tag,
+// is discarded without answer;
 // a command in time is executed; without maximum nothing is checked.
 TEST(ServerCommands, MaximumCommandDelay) {
     CommandFixture f;
@@ -527,6 +528,16 @@ TEST(ServerCommands, MaximumCommandDelay) {
     sc.cp56.invalid = true;
     a = f.step(request(58, 6, 1, sc));
     EXPECT_TRUE(a.empty());
+
+    // E16: further in the future than the maximum delay is discarded as well;
+    // a few seconds ahead (clocks not quite equal) still pass.
+    sc.cp56 = time_before(-11);
+    sc.cp56.invalid = false;
+    a = f.step(request(58, 6, 1, sc));
+    EXPECT_TRUE(a.empty());
+    sc.cp56 = time_before(-5);
+    a = f.step(request(58, 6, 1, sc));
+    EXPECT_EQ(a.size(), 2U);
 
     f.options.max_command_delay_ms = 0;
     sc.cp56 = time_before(3600);

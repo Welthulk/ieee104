@@ -152,6 +152,7 @@ struct iec104_client : api::CallbackSink {
     iec104_link_stats counters{};   // command and answer counters of the client
     iec104_link_stats last_stats{}; // all counters of the last closed connection
     bool had_connection{false};
+    bool polling{false}; // inside iec104_client_poll() (see PollGuard)
 
     void on_asdu(std::uint32_t id, const std::uint8_t* asdu, std::size_t length) override {
         if (!multi()) {
@@ -817,6 +818,10 @@ iec104_status iec104_client_stop(iec104_client* client) noexcept {
 iec104_status iec104_client_poll(iec104_client* client, int timeout_ms) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
+    }
+    const api::PollGuard guard(client->polling);
+    if (!guard.entered()) {
+        return IEC104_ERR_WRONG_STATE; // called from a callback of this poll
     }
     short unused = 0;
     const int wait =

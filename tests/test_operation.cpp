@@ -13,6 +13,7 @@
 #include <arpa/inet.h>
 #include <array>
 #include <chrono>
+#include <clocale>
 #include <cstdio>
 #include <fcntl.h>
 #include <fstream>
@@ -567,4 +568,58 @@ TEST(Operation, NoBusyLoopWithoutFileDescriptors) {
     EXPECT_LT(rounds, 40) << "poll() returned at once: busy loop";
     ::close(client);
     iec104_server_destroy(server);
+}
+
+// Rule: poll() from inside a callback of the same handle is refused (it would
+// change the link list being walked by the outer poll; review finding R12).
+TEST(Operation, PollFromCallbackIsRefused) {
+    struct Ctx {
+        iec104_server* server{nullptr};
+        iec104_status nested{IEC104_OK};
+        bool called{false};
+        static void on_state(void* user, uint32_t /*c*/, iec104_link_state /*s*/,
+                             iec104_close_reason /*r*/) {
+            auto* x = static_cast<Ctx*>(user);
+            x->nested = iec104_server_poll(x->server, 0);
+            x->called = true;
+        }
+    } ctx;
+    iec104_callbacks cb{};
+    cb.user = &ctx;
+    cb.on_state = Ctx::on_state;
+    ASSERT_EQ(iec104_server_create(nullptr, &cb, &ctx.server), IEC104_OK);
+    ASSERT_EQ(iec104_server_listen(ctx.server, "127.0.0.1", 0), IEC104_OK);
+    const int fd = connect_local(iec104_server_port(ctx.server));
+    ASSERT_GE(fd, 0);
+    for (int i = 0; i < 100 && !ctx.called; ++i) {
+        EXPECT_EQ(iec104_server_poll(ctx.server, 1), IEC104_OK);
+    }
+    ASSERT_TRUE(ctx.called);
+    EXPECT_EQ(ctx.nested, IEC104_ERR_WRONG_STATE);
+    EXPECT_EQ(iec104_server_poll(ctx.server, 0), IEC104_OK); // afterwards normal again
+    ::close(fd);
+    iec104_server_destroy(ctx.server);
+}
+
+// Rule: times in the configuration file are read the same in every locale
+// ("1.5" is 1.5 s also with a German locale, where strtod stops at the point;
+// review finding W2).
+TEST(ConfigFile, SecondsIndependentOfLocale) {
+    const std::string path = write_file("locale.conf", "t3 = 1.5\n");
+    const char* german = nullptr;
+    for (const char* name : {"de_DE.UTF-8", "de_DE.utf8", "de_DE"}) {
+        if (std::setlocale(LC_NUMERIC, name) != nullptr) {
+            german = name;
+            break;
+        }
+    }
+    if (german == nullptr) {
+        GTEST_SKIP() << "no German locale installed";
+    }
+    iec104_config c{};
+    iec104_config_init(&c);
+    const iec104_status st = iec104_config_load(path.c_str(), &c, nullptr);
+    std::setlocale(LC_NUMERIC, "C");
+    EXPECT_EQ(st, IEC104_OK);
+    EXPECT_EQ(c.link.t3_ms, 1500U);
 }

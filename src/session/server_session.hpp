@@ -198,6 +198,11 @@ class ServerSession {
     /** @brief Counters since creation. */
     [[nodiscard]] const SessionStats& stats() const noexcept { return stats_; }
 
+    /** @brief true if @p n more ASDUs fit into the queue (enqueue()). */
+    [[nodiscard]] bool can_take(std::size_t n) const noexcept {
+        return queue_.size() + n <= kQueueLimit;
+    }
+
     /** @brief Number of queued entries (ASDUs and interrogation jobs). */
     [[nodiscard]] std::size_t queued() const noexcept { return queue_.size(); }
 

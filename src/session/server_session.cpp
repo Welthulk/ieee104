@@ -117,8 +117,12 @@ bool is_late(std::uint8_t type, const codec::InformationObject& o,
     if (o.cp56.invalid || codec::validate(o.cp56) != IEC104_OK) {
         return true;
     }
+    // Symmetric: a time tag further in the future than the maximum delay is
+    // as implausible as one too old (the clocks of both sides disagree), and
+    // would otherwise let any command through (E16).
     const std::int64_t age = station.clock.utc_ms - codec::to_unix_ms(o.cp56);
-    return age > static_cast<std::int64_t>(max_delay);
+    return age > static_cast<std::int64_t>(max_delay) ||
+           -age > static_cast<std::int64_t>(max_delay);
 }
 
 } // namespace
