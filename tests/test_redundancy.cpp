@@ -465,3 +465,28 @@ TEST_F(Redundancy, SettingsErrors) {
     iec104_group_stats s{};
     EXPECT_EQ(iec104_server_get_group_stats(server_, 99, &s), IEC104_ERR_WRONG_STATE);
 }
+
+// Rule (review M6): a group open to any address without TLS is reported when
+// the server starts listening: any host could take over its events.
+TEST(RedundancyLog, AnyAddressGroupWithoutTlsIsWarned) {
+    struct Lines {
+        std::vector<std::string> v;
+        static void fn(void* u, iec104_log_level, uint32_t, const char* m) {
+            static_cast<Lines*>(u)->v.emplace_back(m);
+        }
+    } log;
+    iec104_server* s = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &s), IEC104_OK);
+    iec104_server_set_log(s, IEC104_LOG_WARNING, Lines::fn, &log);
+    iec104_group_config g{};
+    iec104_group_config_init(&g);
+    uint32_t id = 0;
+    ASSERT_EQ(iec104_server_add_group(s, &g, &id), IEC104_OK);
+    ASSERT_EQ(iec104_server_listen(s, "127.0.0.1", 0), IEC104_OK);
+    bool warned = false;
+    for (const auto& l : log.v) {
+        warned = warned || l.find("accepts any address and TLS is off") != std::string::npos;
+    }
+    EXPECT_TRUE(warned);
+    iec104_server_destroy(s);
+}

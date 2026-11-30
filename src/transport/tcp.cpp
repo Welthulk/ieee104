@@ -79,19 +79,35 @@ iec104_status listen_tcp(const char* host, std::uint16_t port, Socket& out) noex
     if (!resolve(host, port, true, ai)) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
-    for (const addrinfo* a = ai.list; a != nullptr; a = a->ai_next) {
-        Socket s(
-            ::socket(a->ai_family, a->ai_socktype | SOCK_NONBLOCK | SOCK_CLOEXEC, a->ai_protocol));
-        if (!s.valid()) {
-            continue;
-        }
-        // Allows an immediate restart of a server on the same port while old
-        // connections are still in TIME_WAIT.
-        const int one = 1;
-        (void)setsockopt(s.fd(), SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-        if (::bind(s.fd(), a->ai_addr, a->ai_addrlen) == 0 && ::listen(s.fd(), 16) == 0) {
-            out = std::move(s);
-            return IEC104_OK;
+    // Without an address: IPv6 first, with IPv4 on the same socket (dual
+    // stack), so that "all addresses" really means both; IPv4 alone if the
+    // host has no IPv6. With an address: as the resolver lists them.
+    const bool any = host == nullptr || host[0] == '\0';
+    for (const int pass : {0, 1}) {
+        for (const addrinfo* a = ai.list; a != nullptr; a = a->ai_next) {
+            if (any && (pass == 0) != (a->ai_family == AF_INET6)) {
+                continue;
+            }
+            if (!any && pass == 1) {
+                break;
+            }
+            Socket s(::socket(a->ai_family, a->ai_socktype | SOCK_NONBLOCK | SOCK_CLOEXEC,
+                              a->ai_protocol));
+            if (!s.valid()) {
+                continue;
+            }
+            // Allows an immediate restart of a server on the same port while old
+            // connections are still in TIME_WAIT.
+            const int one = 1;
+            (void)setsockopt(s.fd(), SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+            if (a->ai_family == AF_INET6 && any) {
+                const int zero = 0;
+                (void)setsockopt(s.fd(), IPPROTO_IPV6, IPV6_V6ONLY, &zero, sizeof zero);
+            }
+            if (::bind(s.fd(), a->ai_addr, a->ai_addrlen) == 0 && ::listen(s.fd(), 16) == 0) {
+                out = std::move(s);
+                return IEC104_OK;
+            }
         }
     }
     return IEC104_ERR_IO;
@@ -144,6 +160,24 @@ iec104_status resolve_address(const char* host, std::string& out) {
     }
     out = text.data();
     return IEC104_OK;
+}
+
+std::string canonical_address(const std::string& text) {
+    std::array<char, INET6_ADDRSTRLEN> out{};
+    in_addr v4{};
+    if (inet_pton(AF_INET, text.c_str(), &v4) == 1) {
+        return inet_ntop(AF_INET, &v4, out.data(), out.size()) != nullptr ? out.data() : text;
+    }
+    in6_addr v6{};
+    if (inet_pton(AF_INET6, text.c_str(), &v6) != 1) {
+        return text;
+    }
+    if (IN6_IS_ADDR_V4MAPPED(&v6)) {
+        in_addr mapped{};
+        std::memcpy(&mapped, &v6.s6_addr[12], sizeof mapped);
+        return inet_ntop(AF_INET, &mapped, out.data(), out.size()) != nullptr ? out.data() : text;
+    }
+    return inet_ntop(AF_INET6, &v6, out.data(), out.size()) != nullptr ? out.data() : text;
 }
 
 iec104_status finish_connect(const Socket& socket) noexcept {

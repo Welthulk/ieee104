@@ -111,6 +111,13 @@ iec104_status connect_tcp(const char* host, std::uint16_t port, Socket& out) noe
 iec104_status resolve_address(const char* host, std::string& out);
 
 /**
+ * @brief Canonical text of a numeric IPv4 or IPv6 address ("2001:DB8:0::1" ->
+ *        "2001:db8::1", "::ffff:192.0.2.1" -> "192.0.2.1"), as peer_address()
+ *        writes it; other text is returned unchanged.
+ */
+std::string canonical_address(const std::string& text);
+
+/**
  * @brief Result of a non-blocking connect once the socket is writable.
  * @return IEC104_OK if connected, IEC104_ERR_IO if the connect failed.
  */

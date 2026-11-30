@@ -13,6 +13,7 @@
  * not collide.
  */
 #include "iec104/iec104.h"
+#include "transport/tcp.hpp"
 
 #include <array>
 #include <cstdint>
@@ -198,4 +199,14 @@ TEST(TcpLoopback, ArgumentChecks) {
     EXPECT_STREQ(iec104_close_reason_string(IEC104_CLOSE_T1_TIMEOUT),
                  "t1 timeout (no acknowledgement)");
     EXPECT_STREQ(iec104_link_state_string(IEC104_LINK_STARTED), "started");
+}
+
+// Rule: addresses are compared in canonical form, as peer_address() writes
+// them (review H3: "2001:DB8:0::1" must match "2001:db8::1").
+TEST(TcpLoopback, CanonicalAddress) {
+    EXPECT_EQ(iec104::transport::canonical_address("2001:DB8:0::1"), "2001:db8::1");
+    EXPECT_EQ(iec104::transport::canonical_address("::ffff:192.0.2.1"), "192.0.2.1");
+    EXPECT_EQ(iec104::transport::canonical_address("192.000.002.001"), "192.000.002.001");
+    EXPECT_EQ(iec104::transport::canonical_address("192.0.2.1"), "192.0.2.1");
+    EXPECT_EQ(iec104::transport::canonical_address("station-a"), "station-a");
 }

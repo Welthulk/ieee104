@@ -31,6 +31,7 @@
 #include "session/process_image.hpp"
 #include "session/redundancy_group.hpp"
 #include "session/server_session.hpp"
+#include "transport/tcp.hpp"
 
 #include <algorithm>
 #include <array>
@@ -622,7 +623,20 @@ iec104_status iec104_server_listen(iec104_server* server, const char* address,
     if (server->listener.valid()) {
         return IEC104_ERR_WRONG_STATE;
     }
-    return transport::listen_tcp(address, port, server->listener);
+    const iec104_status st = transport::listen_tcp(address, port, server->listener);
+    if (st == IEC104_OK && !server->tls) {
+        for (const auto& [id, group] : server->groups) {
+            if (group->config().peers.empty()) {
+                // Any host that reaches the port can start data transfer in this
+                // group, become active and acknowledge (remove) its events.
+                server->logger().write(IEC104_LOG_WARNING, 0,
+                                       "redundancy group " + std::to_string(id) +
+                                           " accepts any address and TLS is off: any host can "
+                                           "take over its events");
+            }
+        }
+    }
+    return st;
 }
 
 uint16_t iec104_server_port(const iec104_server* server) noexcept {
@@ -766,7 +780,9 @@ iec104_status iec104_server_add_group(iec104_server* server, const iec104_group_
             return IEC104_ERR_INVALID_ARGUMENT;
         }
         if (end != text) {
-            g.peers.emplace_back(text, end);
+            // Canonical form, as connections are reported: "2001:DB8:0::1" and
+            // "2001:db8::1" are the same controlling station.
+            g.peers.push_back(transport::canonical_address(std::string(text, end)));
         }
     }
     const std::uint32_t id = server->next_group++;
