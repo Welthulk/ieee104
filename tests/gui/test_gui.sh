@@ -292,7 +292,15 @@ act 'series?nr=2&do=start&ioa=9001&ms=50&name=Anlage%202'
 sleep 1
 act 'series?nr=2&do=stop'
 wait_state 5 "zweite Reihe mit Namen, zugestellt, ohne Fehlende" 0 \
-    '\{"nr":2,"name":"Anlage 2","on":false,"ioa":9001,"ms":50,"sent":[1-9][0-9]*,"delivered":[1-9][0-9]*,"missing":0,'
+    '\{"nr":2,"name":"Anlage 2","on":false,"ioa":9001,"ms":50,"wrap":65535,"sent":[1-9][0-9]*,"delivered":[1-9][0-9]*,"missing":0,'
+# Lebenszähler mit Überlauf: nach dem Höchstwert 15 kommt 0. Über 16 zugestellte Werte
+# gehen nur, wenn die Station umbricht und die Leitstelle die Werte richtig zuordnet.
+act_rejected 'series?nr=2&do=start&ioa=9001&ms=50&wrap=5' 'Höchstwert 15'
+act 'series?nr=2&do=start&ioa=9001&ms=50&wrap=15&name=Anlage%202'
+sleep 2.5
+act 'series?nr=2&do=stop'
+wait_state 5 "Reihe über den Überlauf (Höchstwert 15) ohne Fehlende" 0 \
+    '\{"nr":2,"name":"Anlage 2","on":false,"ioa":9001,"ms":50,"wrap":15,"sent":[1-9][0-9]+,"delivered":(1[7-9]|[2-9][0-9]|[1-9][0-9][0-9]),"missing":0,'
 S3="$(last_seq)"
 act 'client/stop'
 wait_state 10 "STOPDT auf beiden Wegen ohne Umschaltung" "$S3" \

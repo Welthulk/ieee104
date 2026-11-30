@@ -141,7 +141,9 @@ async function main() {
   const twoPaths = /^Weg \d führend, 0 Umschaltungen$/.test(els['pathstate'].textContent);
   // Path redundancy: series, one path closed by hand, random faults on and off.
   // Two series by the buttons of the page, with names typed into the fields.
-  v('sname1').value = 'Anlage 1'; v('sms1').value = '50'; v('sname2').value = 'Anlage 2'; v('sms2').value = '70';
+  // Series 1 wraps after 99 (live counter): about 9 s at 50 ms are some 180 values.
+  v('sname1').value = 'Anlage 1'; v('sms1').value = '50'; v('swrap1').value = '99';
+  v('sname2').value = 'Anlage 2'; v('sms2').value = '70';
   api.seriesAct(1, 'start'); await sleep(200); api.seriesAct(2, 'start'); await sleep(1000); await tick('Reihe');
   const lead = (els['pathstate'].textContent.match(/^Weg (\d)/) || [])[1];
   await api.act('client/path', {nr: lead, fault: 'close'}); await sleep(1500); await tick('Weg trennen');
@@ -154,7 +156,7 @@ async function main() {
   v('sname2').value = 'Anlage Zwei'; await sleep(1200); await tick('Name getippt');
   const typedKept = v('sname2').value === 'Anlage Zwei';
   api.seriesAct(2, 'start'); await sleep(800); await tick('Reihe 2 neu');
-  const renamed = /^Anlage Zwei \(IOA 9001, 70 ms\) läuft/.test(els['series2'].textContent);
+  const renamed = /^Anlage Zwei \(IOA 9001, 70 ms, 0…65535\) läuft/.test(els['series2'].textContent);
   v('sname2').value = 'Anlage 2'; api.seriesAct(2, 'start'); await sleep(800);
   api.seriesAct(1, 'stop'); api.seriesAct(2, 'stop'); await sleep(1500); await tick('Reihe aus');
   print('Wege: ' + els['pathstate'].textContent + '; zufällig: ' + autoText + '; Reihen: ' + els['series1'].textContent +
@@ -190,8 +192,9 @@ async function main() {
   for (const [nr, name] of [[1, 'Anlage 1'], [2, 'Anlage 2']]) {
     const t = els['series' + nr].textContent;
     const m = t.match(new RegExp('^' + name + ' \\(IOA 900' + (nr - 1) + ', ' + (nr === 1 ? 50 : 70) +
-                                 ' ms\\) angehalten: gesendet (\\d+), zugestellt (\\d+), fehlend 0, doppelt \\d+, unterwegs \\d+$'));
+                                 ' ms, 0…' + (nr === 1 ? 99 : 65535) + '\\) angehalten: gesendet (\\d+), zugestellt (\\d+), fehlend 0, doppelt \\d+, unterwegs \\d+$'));
     expect(m && Number(m[2]) > 0, 'Reihe ' + nr + ' mit Namen, zugestellt > 0, ohne fehlende Werte: „' + t + '“');
+    if (nr === 1) expect(m && Number(m[2]) > 100, 'Reihe 1 über den Überlauf (Höchstwert 99) ohne fehlende Werte');
   }
   expect(pointShown, 'Datenpunkt aus den Feldern in der Tabelle der Station (IOA 2002 mit Text)');
   expect(typedKept && renamed, 'laufende Reihe umbenannt: Name bleibt im Feld und gilt nach Starten');

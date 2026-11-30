@@ -1,5 +1,15 @@
 # Änderungen – ausführlich (nur intern, nicht im öffentlichen Repo)
 
+## 1.1.3 (30.11.2026)
+
+| Bereich | Änderung |
+| --- | --- |
+| Test-GUI | Entscheidung des Nutzers: Lebenszähler mit Überlauf (statt Typ 15). `wrap` je Reihe (Standard 65535, 15…2^24−1), Wert = Nummer mod (wrap+1), Zuordnung empfangener Werte über `series_number()` (letzte gesendete Nummer mit diesem Wert); Feld „Höchstwert“, Statuszeile „0…wrap“ |
+| Interop | Entscheidung des Nutzers: lib60870-Stationen automatisch. Patch `testgegenstelle/lib60870-nur-127.0.0.1.patch` (6 Stations-Beispiele, Änderungshinweis nach GPLv3 §5a, Meldung „listening on 127.0.0.1 only“); `run_lib60870.sh` ohne `--mit-stationen`, startet nur Stationen mit dieser Meldung und prüft danach per `ss`, dass nur 127.0.0.1 lauscht; `setup_tools.sh` wendet den Patch an; third_party neu gebaut (build, build-tls/tls_server) |
+| Testgegenstelle | `cs104_server`, `cs104_redundancy_server` (gepatcht, aus dem Quellarchiv, Release, gestrippt, `-ffile-prefix-map`, ohne Pfade, glibc 2.34); `Interop.Lib60870` fällt ohne `IEC104_LIB60870_DIR` auf `testgegenstelle/` zurück |
+| Ergebnis | Fälle 1, 3, 4, 5 am 30.11.2026 gegen den Stand nach e4cb924/9f6ca10 wiederholt: 1 bestanden, 3–5 bestanden mit bekannter ACTTERM-Abweichung (Lücke aus intern/09 geschlossen) |
+| Doku | docs/08 Abschnitt 2/3, README, docs/07 (Überlauf), docs/11 (veralteter Hinweis „ohne Anmeldung“ korrigiert), docs/12 K3 |
+
 ## 1.1.2 (30.11.2026)
 
 | Bereich | Änderung |

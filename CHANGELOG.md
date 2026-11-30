@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.3 (30.11.2026)
+
+- Test-GUI: Die Reihen laufen wie ein Lebenszähler über; nach dem Höchstwert (Standard 65535, je Reihe einstellbar) kommt 0.
+- Interop-Test: lib60870 jetzt auch als fremde Station, in `ctest` ohne weitere Einstellung gegen `testgegenstelle/` (ohne TLS). Die Stations-Beispiele sind dafür so geändert, dass sie nur auf 127.0.0.1 lauschen (`testgegenstelle/lib60870-nur-127.0.0.1.patch`); ein eigener lib60870-Build braucht diesen Patch, sonst bleiben die Stationsfälle übersprungen.
+
 ## 1.1.2 (30.11.2026)
 
 - Test-GUI: Mit Zugangsschlüssel nennt die Startzeile die fertige Adresse zum Kopieren (`http://localhost:8080/?k=…`) und die Adressen für andere Rechner.

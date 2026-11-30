@@ -40,7 +40,7 @@ bash pruefen.sh     # jede Zeile „ok“, auch „Julia ab 1.10“ und „Libra
 bash gui.sh         # Startzeile: IEC 104 Test-GUI (Library …): http://localhost:8080
 ```
 
-Dann `http://localhost:8080` im Browser öffnen. Unter WSL geht das im Windows-Browser. Erreicht er `localhost` nicht: `bash gui.sh 8080 0.0.0.0` und die angezeigte Adresse öffnen. Achtung: So ist die GUI ohne Anmeldung aus dem Netz erreichbar und kann Befehle an die Station senden – nur kurz und nur in einem geschützten Netz. Beenden mit Strg+C.
+Dann `http://localhost:8080` im Browser öffnen. Unter WSL geht das im Windows-Browser. Erreicht er `localhost` nicht: `bash gui.sh 8080 0.0.0.0` und die Adresse aus der Startzeile „Zugang nur mit Schlüssel: …/?k=…“ öffnen. Achtung: So ist die GUI aus dem Netz erreichbar; wer den Schlüssel kennt, kann Befehle an die Station senden – nur kurz und nur in einem geschützten Netz. Beenden mit Strg+C.
 
 ## 4. Ablauf
 

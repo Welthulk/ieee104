@@ -5,24 +5,27 @@
 # All rights reserved by SOPTIM AG.
 # run_lib60870.sh – Interop-Tests gegen lib60870-C als fremde Gegenstelle.
 #
-# Aufruf: tools/interop/run_lib60870.sh [--mit-stationen] LIB60870_C BUILD [AUSGABE]
+# Aufruf: tools/interop/run_lib60870.sh LIB60870_C BUILD [AUSGABE]
 #
 #   LIB60870_C  Ordner lib60870-C einer gebauten lib60870 (v2.4.1 geprüft):
 #               build/examples      ohne TLS (Pflicht)
 #               build-tls/examples  mit mbedTLS 3.6 (optional, sonst ohne TLS-Fälle)
 #   BUILD       eigener Build-Ordner (Selbsttest-Programme, examples/hello_server)
 #   AUSGABE     Logs und Mitschnitte, Default BUILD/interop
-#   --mit-stationen  auch die Fälle mit einer lib60870-Station (cs104_server,
-#               cs104_redundancy_server, tls_server). Diese Beispiele lauschen
-#               fest auf 0.0.0.0, also auf allen Netzwerkschnittstellen; ohne
-#               Änderung an lib60870 geht das nicht anders. Ohne die Option
-#               laufen nur die Fälle, in denen lib60870 die Leitstelle ist und
-#               sich mit den eigenen Servern auf 127.0.0.1 verbindet; die
-#               übrigen stehen in der Tabelle als "übersprungen".
 #
-# lib60870 ist nur Gegenstelle: Es laufen die unveränderten Beispielprogramme
-# über TCP, nichts wird gelinkt. Feste Ports der Beispiele: 19998 (TLS-Fälle),
-# mit --mit-stationen zusätzlich 2404; die müssen frei sein. Die TLS-Beispiele
+# Fälle mit einer lib60870-Station (cs104_server, cs104_redundancy_server,
+# tls_server) laufen nur mit Stationen, die auf 127.0.0.1 lauschen: Die
+# unveränderten Beispiele lauschen fest auf 0.0.0.0, also auf allen
+# Netzwerkschnittstellen. testgegenstelle/lib60870-nur-127.0.0.1.patch ändert
+# das (tools/setup_tools.sh --with-lib60870 wendet ihn an). Das Skript startet
+# eine Station nur, wenn ihr Programm die Ausgabe dieses Patches enthält, und
+# prüft nach dem Start, dass sie nur auf 127.0.0.1 lauscht; sonst steht der
+# Fall in der Tabelle als "übersprungen".
+#
+# lib60870 ist nur Gegenstelle: Es laufen die Beispielprogramme über TCP,
+# nichts wird gelinkt. Feste Ports der Beispiele: 2404 (Stationen ohne TLS;
+# belegt: Fälle 1 und 3 übersprungen) und 19998 (TLS-Fälle; muss frei sein,
+# sonst Abbruch). Die TLS-Beispiele
 # lesen ihre Zertifikate unter festen Namen aus dem Arbeitsordner; das Skript
 # legt dort die RSA-Test-PKI ab (tools/make_test_certs.sh ... rsa).
 #
@@ -32,19 +35,11 @@
 
 set -u
 
-STATIONS=0
-ARGS=()
-for a in "$@"; do
-    case "$a" in
-        --mit-stationen) STATIONS=1 ;;
-        -*) echo "Unbekannte Option: $a" >&2; exit 2 ;;
-        *) ARGS+=("$a") ;;
-    esac
-done
-set -- "${ARGS[@]}"
-LIB="${1:?Ordner lib60870-C fehlt}"
+case "${1:-}" in -*) echo "Unbekannte Option: $1" >&2; exit 2 ;; esac
+LIB="$(cd "${1:?Ordner lib60870-C fehlt}" && pwd)"
 BUILD="$(cd "${2:?Build-Ordner fehlt}" && pwd)"
 OUT="${3:-$BUILD/interop}"
+mkdir -p "$OUT" && OUT="$(cd "$OUT" && pwd)"   # absolut: start_peer wechselt den Ordner
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PLAIN="$LIB/build/examples"
 TLS="$LIB/build-tls/examples"
@@ -54,7 +49,6 @@ HELLO="$BUILD/examples/hello_server"
 
 [ -x "$PLAIN/cs104_client/simple_client" ] || { echo "lib60870 nicht gebaut: $PLAIN" >&2; exit 2; }
 [ -x "$CLIENT" ] || { echo "Selbsttest nicht gebaut: $BUILD" >&2; exit 2; }
-mkdir -p "$OUT"
 
 RESULTS=()
 FAILED=0
@@ -67,13 +61,27 @@ count() { grep -c -E -- "$2" "$1"; }
 
 # Nur lesend prüfen, ob die festen Ports frei sind.
 port_free() { ! ss -ltn 2>/dev/null | grep -q -E "[:.]$1[[:space:]]"; }
-PORTS=()
-[ "$STATIONS" = 1 ] && PORTS+=(2404)
-[ -x "$TLS/tls_client/tls_client" ] && PORTS+=(19998)
-for p in "${PORTS[@]}"; do
-    port_free "$p" || { echo "Port $p ist belegt (läuft noch eine Gegenstelle?)" >&2; exit 2; }
-done
-SKIP_NOTE="lib60870-Station lauscht auf 0.0.0.0 (--mit-stationen)"
+# Eine lib60870-Station nur, wenn sie geändert ist und auf 127.0.0.1 lauscht.
+LOOPBACK_MARK="listening on 127.0.0.1 only"
+loopback_station() { [ -x "$1" ] && grep -q -a -F "$LOOPBACK_MARK" "$1"; }
+UNPATCHED="lib60870-Station ohne Patch (lauscht auf 0.0.0.0): testgegenstelle/lib60870-nur-127.0.0.1.patch"
+STATIONS=0
+SKIP_NOTE="$UNPATCHED"
+if loopback_station "$PLAIN/cs104_server/cs104_server" &&
+   loopback_station "$PLAIN/cs104_redundancy_server/cs104_redundancy_server"; then
+    if port_free 2404; then
+        STATIONS=1
+    else
+        SKIP_NOTE="Port 2404 belegt (läuft eine andere Station?)"
+    fi
+fi
+TLS_STATION=0
+TLS_SKIP_NOTE="$UNPATCHED"
+loopback_station "$TLS/tls_server/tls_server" && TLS_STATION=1
+if [ -x "$TLS/tls_client/tls_client" ] && ! port_free 19998; then
+    echo "Port 19998 ist belegt (läuft noch eine Gegenstelle?)" >&2
+    exit 2
+fi
 
 PID=""
 start_peer() { # Ordner, Programm, Log, Argumente...
@@ -84,6 +92,16 @@ start_peer() { # Ordner, Programm, Log, Argumente...
     sleep 1
     kill -0 "$PID" 2>/dev/null || echo "Gegenstelle $prog läuft nicht, siehe $log" >&2
 }
+# Nach dem Start einer Station: lauscht sie auf Port $1 nur auf 127.0.0.1? Sonst sofort beenden.
+station_on_loopback() {
+    local listen
+    listen="$(ss -ltn 2>/dev/null | awk '{print $4}' | grep -E "[:.]$1\$")"
+    if [ -n "$listen" ] && ! echo "$listen" | grep -q -v -E "^127\.0\.0\.1:$1\$"; then
+        return 0
+    fi
+    stop_peer
+    return 1
+}
 stop_peer() {
     [ -n "$PID" ] && kill "$PID" 2>/dev/null && wait "$PID" 2>/dev/null
     PID=""
@@ -93,6 +111,7 @@ trap stop_peer EXIT
 # --- 1. Eigener Client gegen lib60870-Server ---------------------------------
 if [ "$STATIONS" = 1 ]; then
     start_peer "$OUT" "$PLAIN/cs104_server/cs104_server" "$OUT/1_peer.log"
+    station_on_loopback 2404 || { echo "Station läuft nicht oder lauscht nicht nur auf 127.0.0.1" >&2; exit 2; }
     "$CLIENT" --port 2404 --foreign --idle 3 --t3 1 --timeout 5 --log trace > "$OUT/1_client.log" 2>&1
     stop_peer
     if has "$OUT/1_client.log" '^result: PASSED'; then
@@ -131,6 +150,7 @@ fi
 # muss die Reihe lückenlos weitergehen.
 if [ "$STATIONS" = 1 ]; then
     start_peer "$OUT" "$PLAIN/cs104_redundancy_server/cs104_redundancy_server" "$OUT/3_peer.log"
+    station_on_loopback 2404 || { echo "Station läuft nicht oder lauscht nicht nur auf 127.0.0.1" >&2; exit 2; }
     "$CLIENT" --port 2404 --foreign --switchover --series-ioa 110 --expect 5 --timeout 8 \
         > "$OUT/3_client.log" 2>&1
     stop_peer
@@ -170,12 +190,13 @@ else
 
     # 4./5. Eigener TLS-Client gegen lib60870-TLS-Server (er verhandelt alle 2 s neu).
     for V in 1.3 1.2; do
-        if [ "$STATIONS" != 1 ]; then
-            result "TLS $V Client -> Server" "übersprungen" "$SKIP_NOTE"
+        if [ "$TLS_STATION" != 1 ]; then
+            result "TLS $V Client -> Server" "übersprungen" "$TLS_SKIP_NOTE"
             continue
         fi
         N="tls${V/./}"
         start_peer "$SRVDIR" "$TLS/tls_server/tls_server" "$OUT/${N}_peer.log"
+        station_on_loopback 19998 || { echo "Station läuft nicht oder lauscht nicht nur auf 127.0.0.1" >&2; exit 2; }
         "$CLIENT" --port 19998 --foreign "${OWN[@]}" --tls-version "$V" --idle 7 --t3 2 \
             --timeout 4 --log trace > "$OUT/${N}_client.log" 2>&1
         stop_peer

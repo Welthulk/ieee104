@@ -12,6 +12,8 @@
 # check proves that no value is lost: both stations send a running number,
 # the controlling station counts what it delivers. Two independent series
 # (own name, IOA and period) stand e.g. for the live counters of two plants.
+# Like a live counter, the value wraps: after the highest value it starts
+# again at 0. The check counts the sequence number behind each value.
 #
 # Like everything else of the GUI: callbacks only store, the poll task calls
 # path_poll() between two polls of the library.
@@ -46,16 +48,21 @@ mutable struct Series
     on::Bool
     ioa::UInt32
     ms::Int
+    wrap::Int                    # highest value; the next one is 0 (live counter)
     next::Float64
-    sent::Int
+    sent::Int                    # sequence number of the last value sent (value = sent mod (wrap+1))
     seen::BitSet
     dup::Int
     max::Int
     base::Int                    # numbers up to here were sent before the last reset
     switches::Int                # switch-overs before the last reset
 end
-Series(nr, ioa) = Series(nr, "Reihe $nr", false, ioa, 200, 0.0, 0, BitSet(), 0, 0, 0, 0)
+Series(nr, ioa) = Series(nr, "Reihe $nr", false, ioa, 200, SERIES_WRAP, 0.0, 0, BitSet(), 0, 0, 0, 0)
 
+const SERIES_WRAP = 65535          # default highest value of a series (16 bit)
+const SERIES_WRAP_MIN = 15         # smallest live counter (4 bit)
+const SERIES_TURN_WARN_S = 60      # shorter turns: warn, a silent path holds values back for t3 + t1
+const SERIES_WRAP_MAX = 16777215   # 2^24 - 1: every value exact in type 13 (float)
 const SERIES = [Series(1, 9000), Series(2, 9001)]
 const SERIES_NAME_MAX = 40
 const PATH_RECONNECT_MS = 2000   # the GUI shows a lost path coming back soon
@@ -100,12 +107,12 @@ function series_seen(ioa, cause, value)
 end
 
 function series_count(r::Series, cause, value)
-    # Only numbers the own stations sent: a foreign station (or a huge value)
-    # can neither break the callback (Int overflow) nor grow the BitSet.
+    # Only values the own stations can have sent: a foreign station (or a huge
+    # value) can neither break the callback (Int overflow) nor grow the BitSet.
     r.sent > 0 || return
-    (cause == 3 && isinteger(value) && 1 <= value <= r.sent) || return
-    n = Int(value)
-    n > r.base || return   # sent before the last reset
+    (cause == 3 && isinteger(value) && 0 <= value <= r.wrap) || return
+    n = series_number(r, Int(value))
+    n > r.base || return   # sent before the last reset (or before the start)
     if n in r.seen
         r.dup += 1
     else
@@ -230,9 +237,12 @@ function gui_series(p)
     if what == "start"
         ioa = p_int(p, "ioa", Int(r.ioa))
         ms = p_int(p, "ms", 200)
+        wrap = p_int(p, "wrap", r.wrap)
         name = String(strip(p_str(p, "name")))
         1 <= ioa <= 16777215 || throw(ArgumentError("IOA 1…16777215"))
         20 <= ms <= 60000 || throw(ArgumentError("Takt 20…60000 ms"))
+        SERIES_WRAP_MIN <= wrap <= SERIES_WRAP_MAX ||
+            throw(ArgumentError("Höchstwert $SERIES_WRAP_MIN…$SERIES_WRAP_MAX"))
         length(name) <= SERIES_NAME_MAX || throw(ArgumentError("Name höchstens $SERIES_NAME_MAX Zeichen"))
         any(o -> o !== r && o.ioa == ioa && (o.on || o.sent > 0), SERIES) &&
             throw(ArgumentError("IOA $ioa gehört schon zur anderen Reihe; andere IOA wählen"))
@@ -252,12 +262,19 @@ function gui_series(p)
         series_reset(r)
         r.ioa = UInt32(ioa)
         r.ms = ms
+        r.wrap = wrap
         r.next = time()
         r.on = true
-        note("$(r.name): Station(en) senden IOA $ioa = 1, 2, 3 … alle $ms ms" *
+        note("$(r.name): Station(en) senden IOA $ioa = 1, 2, 3 … $wrap, 0, 1 … alle $ms ms" *
              (PATHS.server_b != C_NULL ? " (A und B)" : " (nur A)");
              explain = "Die Leitstelle zählt, welche Nummern sie zustellt: fehlend muss 0 bleiben, " *
                        "doppelt ist um eine Umschaltung herum erlaubt.")
+        turn = (wrap + 1) * ms / 1000
+        turn < SERIES_TURN_WARN_S &&
+            note("$(r.name): ein Umlauf des Zählers dauert nur $(round(turn; digits = 1)) s"; kind = "warning",
+                 explain = "Ein Wert, der länger unterwegs ist, wird der falschen Nummer zugeordnet " *
+                           "(fehlend und doppelt steigen, obwohl nichts verloren ging). Ein stummer Weg " *
+                           "hält Werte bis t3 + t1 zurück. Höchstwert oder Takt größer wählen.")
     elseif what == "stop"
         r.on = false
         note("$(r.name) angehalten: " * series_summary(r))
@@ -267,6 +284,15 @@ function gui_series(p)
         throw(ArgumentError("do: start, stop oder reset"))
     end
 end
+
+"""
+Sequence number of a received series value: the latest number sent with
+this value. Right as long as a value is on its way for less than one full
+turn of the counter (wrap + 1 periods; 65535 at 200 ms: 3.6 h). A silent
+path holds values back for up to t3 + t1 before the switch-over replays
+them, so the turn must be clearly longer (warning in gui_series()).
+"""
+series_number(r::Series, value::Int) = r.sent - mod(r.sent - value, r.wrap + 1)
 
 "Counters to 0; the numbers go on, so that numbers still on the way are not miscounted."
 function series_reset(r::Series)
@@ -300,7 +326,7 @@ function path_poll()
             continue
         end
         r.sent += 1
-        o = Object(13, r.ioa, Float64(r.sent))
+        o = Object(13, r.ioa, Float64(mod(r.sent, r.wrap + 1)))
         for (s, _) in stations_for_update(true)
             server_update(s, GUI.server_station, o)   # buffered while no connection is started
         end
@@ -365,7 +391,7 @@ function paths_json(io)
         k > 1 && print(io, ',')
         print(io, "{\"nr\":", r.nr)
         jfield(io, "name", r.name)
-        print(io, ",\"on\":", r.on, ",\"ioa\":", r.ioa, ",\"ms\":", r.ms, ",\"sent\":",
+        print(io, ",\"on\":", r.on, ",\"ioa\":", r.ioa, ",\"ms\":", r.ms, ",\"wrap\":", r.wrap, ",\"sent\":",
               series_sent(r), ",\"delivered\":", length(r.seen), ",\"missing\":", series_missing(r),
               ",\"dup\":", r.dup, ",\"pending\":", r.sent - r.max, '}')
     end

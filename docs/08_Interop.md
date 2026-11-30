@@ -1,48 +1,48 @@
 # Interop-Tests und Integrationstest
 
-Stand: 26.11.2026 · Gegenstelle: lib60870-C v2.4.1, für TLS mit mbedTLS 3.6.8 · Skript: `tools/interop/run_lib60870.sh`
+Stand: 30.11.2026 · Gegenstelle: lib60870-C v2.4.1, für TLS mit mbedTLS 3.6.8 · Skript: `tools/interop/run_lib60870.sh`
 
 ## 1. Zweck
 
-Die Unit-Tests und der Selbsttest prüfen die Library gegen sich selbst. Fehler, die beide Seiten gleich machen, finden sie nicht. Deshalb läuft die Library zusätzlich gegen eine unabhängige Implementierung: lib60870-C. Sie dient nur als Gegenstelle. Das Skript startet deren unveränderte Beispielprogramme und spricht über TCP mit ihnen; nichts wird gelinkt, kein Code übernommen.
+Die Unit-Tests und der Selbsttest prüfen die Library gegen sich selbst. Fehler, die beide Seiten gleich machen, finden sie nicht. Deshalb läuft die Library zusätzlich gegen eine unabhängige Implementierung: lib60870-C. Sie dient nur als Gegenstelle. Das Skript startet deren Beispielprogramme und spricht über TCP mit ihnen; nichts wird gelinkt, kein Code übernommen. Die Stations-Beispiele sind in einer Zeile geändert: Sie lauschen nur auf `127.0.0.1` (Abschnitt 2).
 
 ## 2. Aufruf
 
-lib60870 holen und bauen: README, Abschnitt „Gegen lib60870 testen“. Dann:
+Gegenstelle ist entweder die gebaute Testgegenstelle des Repos (`testgegenstelle/lib60870-C`, ohne TLS) oder ein eigener lib60870-Build mit TLS (README, Abschnitt „Gegen lib60870 testen“):
 
 ```bash
-tools/interop/run_lib60870.sh ../lib60870/lib60870-C build/debug                   # Standard
-tools/interop/run_lib60870.sh --mit-stationen ../lib60870/lib60870-C build/debug   # alle Fälle
+tools/interop/run_lib60870.sh testgegenstelle/lib60870-C build/debug     # Fälle 1–3
+tools/interop/run_lib60870.sh ../lib60870/lib60870-C build/debug        # alle Fälle, mit build-tls/
 ```
 
-| Lauf | Fälle | Lauscht | Feste Ports |
+| Gegenstelle | Fälle | Lauscht | Feste Ports |
 | --- | --- | --- | --- |
-| Standard | 2, 6, 7, 8: lib60870 ist Leitstelle und verbindet sich mit den eigenen Servern | nur `127.0.0.1` | 19998 (TLS-Fälle) |
-| `--mit-stationen` | zusätzlich 1, 3, 4, 5 mit `cs104_server`, `cs104_redundancy_server`, `tls_server` | diese drei Beispiele auf `0.0.0.0` | zusätzlich 2404 |
+| lib60870 als Leitstelle | 2, 6, 7, 8: verbindet sich mit den eigenen Servern | eigene Server auf `127.0.0.1` | 19998 (TLS-Fälle) |
+| lib60870 als Station | 1, 3, 4, 5 mit `cs104_server`, `cs104_redundancy_server`, `tls_server` | `127.0.0.1` (geändert) | 2404, 19998 |
 
-Die Stations-Beispiele von lib60870 binden fest an `0.0.0.0`, sind also während des Laufs über alle Netzwerkschnittstellen erreichbar; ohne Änderung an lib60870 geht das nicht anders. Deshalb laufen sie nur mit `--mit-stationen`.
+Unverändert binden die Stations-Beispiele von lib60870 fest an `0.0.0.0`, also an alle Netzwerkschnittstellen. `testgegenstelle/lib60870-nur-127.0.0.1.patch` ändert das in den sechs Stations-Beispielen. `tools/setup_tools.sh --with-lib60870` wendet ihn an, die Stationen in `testgegenstelle/` sind damit gebaut. Das Skript startet eine Station nur, wenn sie die Meldung des Patches enthält. Nach dem Start prüft es, dass sie nur auf `127.0.0.1` lauscht, sonst bricht es ab. Ungeänderte Stationen bleiben „übersprungen“.
 
 | Ergebnis | Bedeutung |
 | --- | --- |
 | bestanden | Verhalten wie erwartet |
 | Abweichung Gegenstelle | bekannter Fehler eines Beispielprogramms (Abschnitt 4); eigenes Verhalten korrekt |
 | FEHLER | eigenes Verhalten falsch; Rückgabe 1, Log unter `build/debug/interop/` |
-| übersprungen | lib60870 ohne TLS gebaut, oder Fall mit lib60870-Station ohne `--mit-stationen` |
+| übersprungen | lib60870 ohne TLS gebaut, oder Station ohne den Patch auf `127.0.0.1` |
 
-In `ctest`: `cmake --preset debug -DIEC104_LIB60870_DIR=../lib60870/lib60870-C`, Test `Interop.Lib60870` (Standardlauf). Im Preset `shared` zusätzlich `Julia.GuiLib60870` (Abschnitt 6).
+In `ctest` läuft `Interop.Lib60870` immer: mit `-DIEC104_LIB60870_DIR=../lib60870/lib60870-C` gegen diesen Build, sonst gegen `testgegenstelle/lib60870-C`. Im Preset `shared` zusätzlich `Julia.GuiLib60870` (Abschnitt 6).
 
 ## 3. Fälle und Ergebnis
 
-| Nr. | Fall | Gegenstelle | Lauf | Geprüft | Ergebnis |
+| Nr. | Fall | Gegenstelle | lib60870 als | Geprüft | Ergebnis |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Client → Server | `cs104_server` | `--mit-stationen` | STARTDT, Generalabfrage, Uhrzeit, Zählerabfrage (Ursache 44), TESTFR, STOPDT | bestanden |
-| 2 | Server ← Client | `simple_client` gegen `hello_server` | Standard | STARTDT con, Ende der Initialisierung, Generalabfrage mit ACTCON/ACTTERM, Testbefehl 107 | bestanden |
-| 3 | Umschaltung | `cs104_redundancy_server` | `--mit-stationen` | zwei Verbindungen, STOPDT/STARTDT, die gepufferte Reihe (IOA 110) läuft lückenlos weiter | bestanden; Abweichung Gegenstelle (ACTTERM) |
-| 4 | TLS 1.3 Client → Server | `tls_server` | `--mit-stationen` | Handshake mit gegenseitiger Authentifizierung, Uhrzeit, TESTFR | bestanden; Abweichung Gegenstelle (ACTTERM) |
-| 5 | TLS 1.2 Client → Server | `tls_server` | `--mit-stationen` | wie 4, dazu Renegotiation durch die Gegenstelle alle 2 s | bestanden (5 Renegotiations in 7 s); Abweichung Gegenstelle (ACTTERM) |
-| 6 | TLS Server ← Client | `tls_client` | Standard | zwei Verbindungen nacheinander, Generalabfrage, Einzelbefehl, Uhrzeit | bestanden |
-| 7 | TLS mit EC-Schlüsseln | `tls_client` | Standard | P-256-Zertifikate | Abweichung Gegenstelle (EC abgelehnt) |
-| 8 | Abgelaufenes Zertifikat | `tls_client` mit seinen Original-Zertifikaten | Standard | Client-Zertifikat seit 2022 abgelaufen | bestanden: abgewiesen |
+| 1 | Client → Server | `cs104_server` | Station | STARTDT, Generalabfrage, Uhrzeit, Zählerabfrage (Ursache 44), TESTFR, STOPDT | bestanden |
+| 2 | Server ← Client | `simple_client` gegen `hello_server` | Leitstelle | STARTDT con, Ende der Initialisierung, Generalabfrage mit ACTCON/ACTTERM, Testbefehl 107 | bestanden |
+| 3 | Umschaltung | `cs104_redundancy_server` | Station | zwei Verbindungen, STOPDT/STARTDT, die gepufferte Reihe (IOA 110) läuft lückenlos weiter | bestanden; Abweichung Gegenstelle (ACTTERM) |
+| 4 | TLS 1.3 Client → Server | `tls_server` | Station | Handshake mit gegenseitiger Authentifizierung, Uhrzeit, TESTFR | bestanden; Abweichung Gegenstelle (ACTTERM) |
+| 5 | TLS 1.2 Client → Server | `tls_server` | Station | wie 4, dazu Renegotiation durch die Gegenstelle alle 2 s | bestanden (5 Renegotiations in 7 s); Abweichung Gegenstelle (ACTTERM) |
+| 6 | TLS Server ← Client | `tls_client` | Leitstelle | zwei Verbindungen nacheinander, Generalabfrage, Einzelbefehl, Uhrzeit | bestanden |
+| 7 | TLS mit EC-Schlüsseln | `tls_client` | Leitstelle | P-256-Zertifikate | Abweichung Gegenstelle (EC abgelehnt) |
+| 8 | Abgelaufenes Zertifikat | `tls_client` mit seinen Original-Zertifikaten | Leitstelle | Client-Zertifikat seit 2022 abgelaufen | bestanden: abgewiesen |
 
 ## 4. Befunde
 
@@ -114,4 +114,4 @@ julia examples/julia/gui/iec104_gui.jl 8080 127.0.0.1 ../lib60870/lib60870-C   #
 | `cs104_client_async` | Generalabfrage sofort und alle 10 s, spontane Werte nach „Anlegen / senden“ |
 | `cs104_client_no_threads` | Dauerverbindung mit Testrahmen (t3 = 2 s), spontane Werte |
 
-Nur die Leitstellen-Beispiele sind wählbar, weil die Stations-Beispiele auf `0.0.0.0` lauschen. Automatisch: `tests/gui/test_gui.sh`, in `ctest` (Preset `shared`, `-DIEC104_LIB60870_DIR=…`) als `Julia.GuiLib60870`.
+Nur die Leitstellen-Beispiele sind wählbar: Die GUI prüft hier ihre eigene Station; lib60870-Stationen prüft der Interop-Test (Abschnitt 2). Automatisch: `tests/gui/test_gui.sh`, in `ctest` (Preset `shared`, `-DIEC104_LIB60870_DIR=…`) als `Julia.GuiLib60870`.

@@ -9,7 +9,7 @@ Julia ruft die C-Schnittstelle direkt mit `ccall` auf. Es gibt kein Paket zu ins
 Binärpaket `iec104-<version>-linux-x86_64.zip` entpacken, dann:
 
 ```bash
-cd iec104-1.1.2-linux-x86_64
+cd iec104-1.1.3-linux-x86_64
 julia julia/server.jl 2404 &             # Station 1, Messwert IOA 100, steigt jede Sekunde
 julia julia/client.jl 127.0.0.1 2404     # Generalabfrage, danach drei spontane Werte
 ```
@@ -235,7 +235,7 @@ Ablauf: Station mit Station (CA) 1 starten, Datenpunkt anlegen, unter „Gegenst
 | Ordner nur beim Start der GUI; die Seite wählt nur einen der drei Programmnamen | die Seite kann keinen Pfad und kein Argument übergeben |
 | Ziel ist immer `127.0.0.1` und der Port der eigenen Station; ohne laufende Station: „erst die Station starten“ | lib60870 verbindet sich nur mit dieser GUI |
 | lib60870 spricht Station 1 an (CA 1) | Station der GUI mit Station (CA) 1 starten, sonst negative Antworten (Ursache 46) |
-| Nur die Leitstellen-Beispiele | die Stations-Beispiele von lib60870 lauschen fest auf `0.0.0.0` (alle Schnittstellen) |
+| Nur die Leitstellen-Beispiele | die GUI prüft hier ihre eigene Station; lib60870-Stationen prüft der Interop-Test (`docs/08_Interop.md`) |
 | Eine Gegenstelle zur Zeit; Beenden schickt SIGINT, nach 3 s SIGKILL; endet die GUI, endet die Gegenstelle mit | kein Prozess bleibt zurück |
 | Ausgabe zeilenweise, Zeilen über 300 Zeichen gekürzt | mit `stdbuf` (coreutils) sofort, sonst erst beim Ende des Programms |
 | Prozess und Ausgabe laufen in normalen Julia-Tasks, nie in einem Callback | Regel aus Abschnitt 4 |
@@ -357,11 +357,13 @@ Zwei Wege heißt: Die Leitstelle ist mit zwei Stationen verbunden, die denselben
 
 Damit man sieht, dass beim Umschalten nichts fehlt, gibt es die **Reihe**: Beide Stationen senden auf IOA 9000 die Zahlen 1, 2, 3, … (alle 200 ms eine). Die Leitstelle zählt, welche Zahlen bei ihr ankommen. Fehlt eine, steht unter „fehlend“ eine Zahl größer 0. Es gibt zwei solche Reihen mit eigener IOA (9000, 9001), eigenem Takt und frei wählbarem Namen, z. B. für die Lebenszähler zweier Anlagen.
 
+Wie ein Lebenszähler läuft die Reihe über: Nach dem **Höchstwert** (Standard 65535, wählbar 15 bis 16777215) kommt 0. Die Leitstelle ordnet jeden Wert der zuletzt gesendeten Nummer mit diesem Wert zu. Das stimmt, solange ein Wert kürzer als einen Umlauf unterwegs ist (Höchstwert + 1 Takte, bei 65535 und 200 ms gut 3,6 h, bei 99 und 200 ms 20 s). Ein stummer Weg hält Werte bis t3 + t1 zurück, bevor die Leitstelle umschaltet und nachliefert; der Umlauf muss also deutlich länger sein. Bei weniger als 60 s Umlauf warnt die GUI beim Starten.
+
 | Nr | Tun | Sehen |
 | --- | --- | --- |
 | 1 | Reiter „Station und lib60870“: Port `2404`, Port Station B `2405`, „Starten“ | Kopfzeile „Port 2404 und 2405 (B), Station 1“ |
 | 2 | Reiter „Prüfstand“: Port `2404`; „Weg 2: Port“ `2405`; „Timer, Fenster, Befehle, TLS“ aufklappen, t1 = `2`, t3 = `1`; „Verbinden“ | Bereich „Wege und Reihenprüfung“: zwei Zeilen, beide „Datenübertragung läuft“; Weg 1 „führend“, Weg 2 „läuft mit“ |
-| 3 | im selben Bereich bei Reihe 1 „Starten“; auf Wunsch auch Reihe 2 (eigene IOA, z. B. 9001). Den Namen jeder Reihe kann man frei eintragen, z. B. den Lebenszähler einer Anlage | Zeile rechts daneben: „Reihe 1 läuft: gesendet …, zugestellt …, fehlend 0“; die Zahlen steigen |
+| 3 | im selben Bereich bei Reihe 1 „Starten“; auf Wunsch auch Reihe 2 (eigene IOA, z. B. 9001). Den Namen jeder Reihe kann man frei eintragen, z. B. den Lebenszähler einer Anlage | Zeile rechts daneben: „Reihe 1 (IOA 9000, 200 ms, 0…65535) läuft: gesendet …, zugestellt …, fehlend 0“; die Zahlen steigen |
 | 4 | in der Zeile von Weg 1 „trennen“ | sofort: Weg 2 „führend“, oben rechts „1 Umschaltungen“; nach 2 s ist Weg 1 wieder da und „läuft mit“; fehlend bleibt 0 |
 | 5 | in der Zeile von Weg 2 (jetzt führend) „stumm“ | etwa 3 s passiert nichts (der Weg schweigt, die Library merkt es erst über t3 und t1), dann führt Weg 1; Spalte „nachgeliefert“ von Weg 1 steigt; fehlend bleibt 0 |
 | 6 | „Anhalten“ | „angehalten: gesendet N, zugestellt N, fehlend 0“ |

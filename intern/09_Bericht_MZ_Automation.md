@@ -173,7 +173,7 @@ Die Läufe vom 30.11.2026 wurden nicht unabhängig wiederholt. Die Protokolle li
 
 | Nicht abgedeckt oder eingeschränkt | Ursache |
 | --- | --- |
-| Stationsfälle 1, 3, 4, 5 am 30.11.2026 nicht wiederholt, die Änderungen aus e4cb924 und 9f6ca10 also nicht gegen lib60870-Server geprüft | Alle Server-Beispiele binden fest an 0.0.0.0; die Fälle laufen nur mit `--mit-stationen` |
+| ~~Stationsfälle 1, 3, 4, 5 nicht wiederholt~~ – erledigt in 1.1.3: Stationen per Patch nur auf 127.0.0.1, Fälle laufen automatisch; am 30.11.2026 gegen den aktuellen Stand bestanden (3–5 mit bekannter ACTTERM-Abweichung) | – |
 | ACTTERM mit Typ 0 | Fehler in den Beispielen `tls_server.c` und `cs104_redundancy_server.c`, nicht in der Library und nicht in der eigenen Library (`simple_server.c` macht es richtig) |
 | Positive Befehlsausführung (C_SC/C_DC/C_SE mit ACTCON+/ACTTERM), Select/Execute, Befehle mit Zeitmarke, C_RD_NA_1 | In `simple_client` ist der Befehlscode per `#if 0` abgeschaltet; `iec104_selftest_client --foreign` sendet keine Befehle |
 | k/w-Fenster, t1/t2 gegen fremden Stack, mehrere Clients (`multi_client_server`), `cs104_server_no_threads`, `cs104_client_no_threads` | nicht in den Testskripten enthalten |
@@ -210,7 +210,7 @@ Fazit: lib60870-C hat den größeren Protokollumfang (CS101, Dateiübertragung, 
 
 1. **Keine MZ-Library als Produktabhängigkeit.** Die eigene Library bleibt Basis für CS104.
 2. **lib60870-C 2.4.1 als externe Testgegenstelle behalten.** Keine Version unter 2.4.0 einsetzen und Advisories auf GitHub und bei CISA beobachten.
-3. **Stationsfälle wieder automatisierbar machen:** entweder ein privater lib60870-Build mit `CS104_Slave_setLocalAddress(slave, "127.0.0.1")` und Änderungshinweis nach GPLv3 §5(a), oder eine Ausführung in einem isolierten Netz-Namespace. Die Entscheidung liegt beim Nutzer. Danach die Fälle 1, 3, 4 und 5 gegen den aktuellen Stand wiederholen.
+3. **Stationsfälle wieder automatisierbar machen** (erledigt in 1.1.3 mit dem Patch auf 127.0.0.1): entweder ein privater lib60870-Build mit `CS104_Slave_setLocalAddress(slave, "127.0.0.1")` und Änderungshinweis nach GPLv3 §5(a), oder eine Ausführung in einem isolierten Netz-Namespace. Die Entscheidung liegt beim Nutzer. Danach die Fälle 1, 3, 4 und 5 gegen den aktuellen Stand wiederholen.
 4. **Testlücken schließen:**
    - `iec104_selftest_client --foreign` optional C_SC_NA_1 an IOA 5000 senden lassen.
    - IOA 5000 im TLS-Selbsttest-Server als Einzelbefehl anlegen.

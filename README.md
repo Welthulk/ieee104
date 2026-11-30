@@ -4,7 +4,7 @@
 
 Client (steuernde Station) und Server (gesteuerte Station) für IEC 60870-5-104, optional über TLS nach IEC 62351-3. Kern C++17, Schnittstelle C (`include/iec104/iec104.h`).
 
-Stand: 30.11.2026, Version 1.1.2, Linux x86-64.
+Stand: 30.11.2026, Version 1.1.3, Linux x86-64.
 
 ## Sofort nutzen, ohne zu bauen
 
@@ -20,7 +20,7 @@ Läuft auf AlmaLinux/RHEL 9, Ubuntu ab 22.04, Debian 12 und unter WSL2 (glibc ab
 Alles auf einmal unter WSL oder Linux ausprobieren: `bash tools/wsl_ausprobieren.sh` (aus einem Windows-Checkout z. B. `bash /mnt/c/<pfad>/tools/wsl_ausprobieren.sh`). Das Skript holt das Repo nach `~/src/iec104`, prüft die Voraussetzungen und nennt fehlende Pakete, testet die fertige Library, baut aus den Quellen und lässt alle Tests laufen; `--ohne-bauen` lässt den letzten Teil weg.
 
 ```bash
-cd dist/iec104-1.1.2-linux-x86_64
+cd dist/iec104-1.1.3-linux-x86_64
 gcc -Iinclude meine_app.c lib/libiec104.so.1 -Wl,-rpath,'$ORIGIN/lib' -o meine_app   # C
 julia julia/server.jl 2404 &                                                       # Julia: Station
 julia julia/client.jl 127.0.0.1 2404                                               # Julia: Leitstelle
@@ -67,7 +67,7 @@ Bilder neu erzeugen: `tools/gui_screenshot.sh build/shared/libiec104.so.1`.
 | Robustheit | Grenzen für alles, was eine Gegenstelle wachsen lassen kann: Verbindungen (Default 16), Antworten je Verbindung, eine General-/Zählerabfrage zur Zeit, Speicher der Wegewahl; Gegendruck bei Telegramm-Schwall; kein Dauerlauf bei erschöpften Dateideskriptoren; Werte, Zeiten und Größen der Anwendung geprüft; `server_send` alles oder nichts; Härtung (Stack-Schutz, FORTIFY, RELRO); Fuzzer für Codec, APCI, Sitzung, Wege und Station mit Zustand |
 | Betrieb | Log mit Stufen bis zum APDU-Hexdump, Statistik je Verbindung und Gruppe, Konfigurationsdatei, kein interner Thread (Poll im Thread der Anwendung) |
 | Einbindung | stabile C-Schnittstelle (ein Header), statisch oder geteilt, `find_package(iec104)`, Anbindung für Julia per `ccall`; fertig gebaute Library |
-| Werkzeuge | Test-GUI im Browser: Prüfstand (Leitstelle gegen eine Station mit Werteliste, Prozessabbild mit Zählern je Ursache, Befehlen mit Laufzeiten und Rückmeldung), Teststation mit Datenpunkten, Texten und TLS, zweite Teststation (Station B) für zwei Wege, Wege von Hand oder zufällig stören, zwei unabhängige Reihen zur Prüfung ohne Verlust, Mithören aus Mitschnitten (tcpdump, Wireshark, auch live), Selbsttest mit kommentiertem Protokoll, Rahmen im Klartext; Zugangsschlüssel, sobald die GUI nicht nur auf 127.0.0.1 lauscht; lib60870 als fremde Leitstelle, gebaut mitgeliefert in `testgegenstelle/`; Selbsttest-Server und -Client für automatische und manuelle Tests, auch gegen fremde Geräte und mit Wegestörungen; Interop-Skript gegen lib60870; Interoperabilitätsliste für die eigene Konfiguration (`iec104_interop_list`, Markdown oder CSV) |
+| Werkzeuge | Test-GUI im Browser: Prüfstand (Leitstelle gegen eine Station mit Werteliste, Prozessabbild mit Zählern je Ursache, Befehlen mit Laufzeiten und Rückmeldung), Teststation mit Datenpunkten, Texten und TLS, zweite Teststation (Station B) für zwei Wege, Wege von Hand oder zufällig stören, zwei unabhängige Reihen zur Prüfung ohne Verlust (mit Überlauf wie ein Lebenszähler), Mithören aus Mitschnitten (tcpdump, Wireshark, auch live), Selbsttest mit kommentiertem Protokoll, Rahmen im Klartext; Zugangsschlüssel, sobald die GUI nicht nur auf 127.0.0.1 lauscht; lib60870 als fremde Leitstelle und (auf 127.0.0.1 geändert) als fremde Station, gebaut mitgeliefert in `testgegenstelle/`; Selbsttest-Server und -Client für automatische und manuelle Tests, auch gegen fremde Geräte und mit Wegestörungen; Interop-Skript gegen lib60870; Interoperabilitätsliste für die eigene Konfiguration (`iec104_interop_list`, Markdown oder CSV) |
 
 ## Tests
 
@@ -79,7 +79,7 @@ Bilder neu erzeugen: `tools/gui_screenshot.sh build/shared/libiec104.so.1`.
 | Sanitizer | alle Tests mit AddressSanitizer und UBSan (Preset `asan`) |
 | Statische Analyse | clang-tidy ohne Befunde, Übersetzung mit `-Werror`; API-Doku ohne Doxygen-Warnungen (Test `Doc.NoDoxygenWarnings`) |
 | Fuzzing | libFuzzer für Codec, Zustandsmaschine, Abläufe der Station und Wegewahl |
-| Interop | gegen lib60870 als fremde Gegenstelle, mit und ohne TLS: `tools/interop/run_lib60870.sh`, Ergebnisse in `docs/08_Interop.md` |
+| Interop | gegen lib60870 als fremde Leitstelle und Station, mit und ohne TLS, in `ctest` als `Interop.Lib60870`: `tools/interop/run_lib60870.sh`, Ergebnisse in `docs/08_Interop.md` |
 
 ## Unterlagen
 
@@ -98,7 +98,7 @@ Bilder neu erzeugen: `tools/gui_screenshot.sh build/shared/libiec104.so.1`.
 | `docs/11_Test_gegen_Station.md` | Anleitung: eine Station mit dem Prüfstand der Test-GUI testen (was man braucht, was man erfragt, Ablauf, Fehlerbilder) |
 | `docs/12_Manueller_Test_GUI.md` | Manueller Test aller Teile der Test-GUI gegen ihre Teststation, mit Erklärungen und Abhakliste |
 | `docs/13_TLS_ausprobieren.md` | TLS Schritt für Schritt: Test-Zertifikate, Station und Leitstelle der GUI mit TLS, was abgelehnt werden muss |
-| `testgegenstelle/` | gebaute Beispielprogramme von lib60870 v2.4.1 als fremde Leitstelle für die Test-GUI; fremde Software unter GPLv3 mit Lizenztext und Quellen, nicht Teil der Library |
+| `testgegenstelle/` | gebaute Beispielprogramme von lib60870 v2.4.1 als fremde Leitstelle für die Test-GUI und (auf 127.0.0.1 geändert) als fremde Station für den Interop-Test; fremde Software unter GPLv3 mit Lizenztext, Quellen und Patch, nicht Teil der Library |
 | API-Doku | `cmake --build --preset debug --target doc`, dann `build/debug/doc/html/index.html` (Doxygen) |
 
 ## Verzeichnisse
@@ -158,10 +158,11 @@ Der Client meldet jeden Schritt mit `ok` oder `FAILED` und endet mit `result: PA
 
 ## Gegen lib60870 testen
 
-lib60870-C dient nur als fremde Gegenstelle: Das Skript startet deren unveränderte Beispielprogramme und spricht über TCP mit ihnen, gelinkt wird nichts. Einmalig holen und bauen (neben diesem Repo):
+lib60870-C dient nur als fremde Gegenstelle: Das Skript startet deren Beispielprogramme und spricht über TCP mit ihnen, gelinkt wird nichts. Ohne TLS genügt die gebaute Testgegenstelle in `testgegenstelle/`; `ctest` nutzt sie von selbst. Für die TLS-Fälle einmalig holen, auf `127.0.0.1` ändern und bauen (neben diesem Repo):
 
 ```bash
 git clone --branch v2.4.1 https://github.com/mz-automation/lib60870.git ../lib60870
+git -C ../lib60870 apply "$PWD/testgegenstelle/lib60870-nur-127.0.0.1.patch"   # Stationen nur auf 127.0.0.1
 cd ../lib60870/lib60870-C
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build       # ohne TLS
 curl -L https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2 \
@@ -170,13 +171,13 @@ cmake -S . -B build-tls -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build bui
 cd -
 ```
 
-Testen (Port 19998 muss frei sein; `--mit-stationen` auch 2404 und lib60870-Stationen auf `0.0.0.0`, siehe `docs/08_Interop.md`):
+Testen (Port 19998 muss frei sein; ist 2404 belegt, werden die Fälle 1 und 3 übersprungen; siehe `docs/08_Interop.md`). Ein schon vorhandenes `../lib60870` vorher mit dem Patch oben ändern und neu bauen:
 
 ```bash
-tools/interop/run_lib60870.sh ../lib60870/lib60870-C build/debug
+tools/interop/run_lib60870.sh ../lib60870/lib60870-C build/debug     # oder testgegenstelle/lib60870-C
 ```
 
-Ausgabe: je Fall `bestanden`, `Abweichung Gegenstelle` (bekannter Fehler eines Beispielprogramms, eigenes Verhalten korrekt) oder `FEHLER`; Logs mit APDU-Mitschnitt unter `build/debug/interop/`. Mit `cmake --preset debug -DIEC104_LIB60870_DIR=../lib60870/lib60870-C` läuft derselbe Test in `ctest` mit. Fälle, Befunde und Vorbereitung des Integrationstests: `docs/08_Interop.md`.
+Ausgabe: je Fall `bestanden`, `Abweichung Gegenstelle` (bekannter Fehler eines Beispielprogramms, eigenes Verhalten korrekt) oder `FEHLER`; Logs mit APDU-Mitschnitt unter `build/debug/interop/`. `ctest` führt ihn als `Interop.Lib60870` aus, gegen `testgegenstelle/` oder mit `-DIEC104_LIB60870_DIR=../lib60870/lib60870-C` gegen diesen Build. Fälle, Befunde und Vorbereitung des Integrationstests: `docs/08_Interop.md`.
 
 ## Verwendung der C-API
 

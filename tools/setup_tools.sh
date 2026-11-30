@@ -138,6 +138,12 @@ if [ "$WITH_LIB60870" -eq 1 ]; then
             https://github.com/mz-automation/lib60870.git \
             "${THIRD_PARTY_DIR}/lib60870" || FAILED+=("lib60870 (clone)")
     fi
+    # Stations-Beispiele nur auf 127.0.0.1 statt 0.0.0.0 (Änderungshinweis im Patch).
+    PATCH="$(cd "$(dirname "$0")/.." && pwd)/testgegenstelle/lib60870-nur-127.0.0.1.patch"
+    if [ -d "${THIRD_PARTY_DIR}/lib60870/.git" ] &&
+       ! git -C "${THIRD_PARTY_DIR}/lib60870" apply --reverse --check "$PATCH" 2>/dev/null; then
+        git -C "${THIRD_PARTY_DIR}/lib60870" apply "$PATCH" || FAILED+=("lib60870 (Patch 127.0.0.1)")
+    fi
     if [ -d "${THIRD_PARTY_DIR}/lib60870/lib60870-C" ]; then
         cmake -S "${THIRD_PARTY_DIR}/lib60870/lib60870-C" \
               -B "${THIRD_PARTY_DIR}/lib60870/lib60870-C/build" \
@@ -146,7 +152,7 @@ if [ "$WITH_LIB60870" -eq 1 ]; then
         || FAILED+=("lib60870 (build)")
         echo "    Beispiele (z. B. cs104_server, cs104_client) liegen unter"
         echo "    ${THIRD_PARTY_DIR}/lib60870/lib60870-C/build/examples"
-        echo "    TLS-Beispiele brauchen mbedTLS 2.28 im Ordner dependencies/ (siehe README von lib60870)."
+        echo "    TLS-Beispiele brauchen mbedTLS 3.6.8 im Ordner dependencies/ (README, Abschnitt „Gegen lib60870 testen“)."
     fi
 fi
 
