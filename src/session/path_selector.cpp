@@ -116,11 +116,30 @@ void PathSelector::tick(PathTime now) {
     }
     // A delivery older than every buffered object plus the tolerance decides
     // nothing any more (replay_start() then replays all of the point, as for
-    // a point never delivered): forget it, so that the map stays small.
+    // a point never delivered): forget it. Oldest first, without walking the map.
     const PathTime keep = settings_.replay_window_ms + settings_.replay_tolerance_ms;
-    for (auto it = delivered_.begin(); it != delivered_.end();) {
-        it = now > it->second.time && now - it->second.time > keep ? delivered_.erase(it)
-                                                                   : std::next(it);
+    while (!delivered_order_.empty() && now > delivered_order_.front().first &&
+           now - delivered_order_.front().first > keep) {
+        forget_front();
+    }
+}
+
+void PathSelector::remember(std::uint64_t key, PathTime time, std::vector<std::uint8_t> value) {
+    delivered_[key] = Delivered{time, std::move(value)};
+    delivered_order_.emplace_back(time, key);
+    // Bound both: at most kMaxPoints points, and the order list (one entry per
+    // delivery, also for points delivered again) at most four times that.
+    while (delivered_.size() > kMaxPoints || delivered_order_.size() > 4U * kMaxPoints) {
+        forget_front();
+    }
+}
+
+void PathSelector::forget_front() {
+    const auto [time, key] = delivered_order_.front();
+    delivered_order_.pop_front();
+    const auto it = delivered_.find(key);
+    if (it != delivered_.end() && it->second.time == time) {
+        delivered_.erase(it); // not delivered again since
     }
 }
 
@@ -133,7 +152,7 @@ bool PathSelector::received(std::size_t p, const codec::AsduHeader& header,
     const bool encoded = encode(header, object, e);
     if (p == leading_) {
         if (encoded) {
-            delivered_[e.key] = Delivered{now, std::move(e.value)};
+            remember(e.key, now, std::move(e.value));
         }
         return true;
     }
@@ -289,7 +308,7 @@ void PathSelector::replay(std::size_t p, PathTime now, PathAction& switched,
             ++switched.suppressed;
             continue;
         }
-        delivered_[e.key] = Delivered{e.time, e.value};
+        remember(e.key, e.time, e.value);
         PathAction a;
         a.kind = PathActionKind::Deliver;
         a.path = p;

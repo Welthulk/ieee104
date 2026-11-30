@@ -357,3 +357,17 @@ TEST(PathSelector, EndOfInitializationNotBuffered) {
     t.sel.received(1, header(70, 4), o, 1000);
     EXPECT_EQ(t.sel.buffered(1), 0U);
 }
+
+// Rule (review M5): the memory of the last delivery per point is bounded; a
+// station with very many distinct points cannot grow it without limit. Old
+// deliveries are forgotten after the window, without walking the whole map.
+TEST(PathSelector, RememberedPointsAreBounded) {
+    Two t;
+    const std::uint32_t n = static_cast<std::uint32_t>(PathSelector::kMaxPoints) + 50000U;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        t.sel.received(0, header(), value(1000U + i, 1.0F), 1000);
+    }
+    EXPECT_EQ(t.sel.remembered(), PathSelector::kMaxPoints);
+    t.sel.tick(1000 + PathSettings{}.replay_window_ms + PathSettings{}.replay_tolerance_ms + 1);
+    EXPECT_EQ(t.sel.remembered(), 0U);
+}

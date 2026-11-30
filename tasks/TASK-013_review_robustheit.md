@@ -39,7 +39,7 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | M1 | Fingerabdruck mit falschem Format + `verify_peer = 0`: kein Pin | Format vor dem `verify_peer`-Zweig prüfen; Server: Fingerabdruck ohne Prüfung ablehnen |
 | M2 | Client prüft den Namen der Station nur mit `peer_name` | Default: Host aus connect als Name (Adresse als IP); Warnung, wenn weder Name noch Pin |
 | M5 | `delivered_` der Wegewahl unbegrenzt | Obergrenze (wie `replay_max_objects`), Zähler, Alterung schrittweise |
-| H3b | Verbindung ohne STARTDT puffert Ereignisse | Puffer einer eigenen Gruppe erst ab dem ersten STARTDT |
+| H3b | Verbindung ohne STARTDT puffert Ereignisse | **bewusst nicht geändert**: E10 sagt zu, dass jede Verbindung ohne Gruppe puffert, solange sie gestoppt ist (Test `Redundancy.OwnGroupBuffersWhileStopped`). Die Kosten sind durch das Verbindungslimit (Default 16) begrenzt; das Review maß 5000 Verbindungen |
 | M6 | Gruppe für jede Adresse ohne TLS | Warnung bei `add_group`, Doku |
 | L6b | Hören ohne Adresse nur IPv4 | Dual-Stack (`::` mit IPV6_V6ONLY = 0), sonst IPv4 |
 | L7 | Pin nach Renegotiation nicht erneut geprüft; Passwort im Speicher | Pin nach jedem Handshake; Passwort nach dem Laden löschen |

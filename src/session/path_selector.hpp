@@ -140,6 +140,17 @@ class PathSelector {
     /** @brief Number of paths. */
     [[nodiscard]] std::size_t count() const noexcept { return paths_.size(); }
 
+    /** @brief Points whose last delivery is remembered now (at most kMaxPoints). */
+    [[nodiscard]] std::size_t remembered() const noexcept { return delivered_.size(); }
+
+    /**
+     * @brief Points whose last delivery is remembered at most. A point beyond
+     *        it is forgotten (oldest first); a replay then delivers all of it
+     *        again: doubles, never losses. Bounds the memory a station can
+     *        cause with many distinct points.
+     */
+    static constexpr std::size_t kMaxPoints = 100000;
+
   private:
     struct Entry {
         PathTime time{0};
@@ -175,6 +186,11 @@ class PathSelector {
     std::size_t leading_{kNoPath};
     bool ever_led_{false};
     std::map<std::uint64_t, Delivered> delivered_; ///< Last object delivered per point.
+    /// Deliveries in order (time, point), for ageing and bounding delivered_
+    /// without walking the whole map.
+    std::deque<std::pair<PathTime, std::uint64_t>> delivered_order_;
+    void remember(std::uint64_t key, PathTime time, std::vector<std::uint8_t> value);
+    void forget_front();
 };
 
 } // namespace iec104::session
