@@ -1,5 +1,11 @@
 # Änderungen – ausführlich (nur intern, nicht im öffentlichen Repo)
 
+## 1.0.3 (30.11.2026)
+
+| Bereich | Änderung |
+| --- | --- |
+| Werkzeug | testumgebung.sh (Wunsch des Nutzers, auch fürs öffentliche Repo): neueste Version unter dist/ (Ordner oder Zip, sort -V), Zip nach build/testumgebung/ entpackt (gitignored), lib60870 aus testgegenstelle/, Parameter wie gui.sh; geprüft mit Ordner und nur Zip |
+
 ## 1.0.2 (27.11.2026)
 
 | Bereich | Änderung |

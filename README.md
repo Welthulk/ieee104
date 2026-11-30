@@ -4,7 +4,7 @@
 
 Client (steuernde Station) und Server (gesteuerte Station) für IEC 60870-5-104, optional über TLS nach IEC 62351-3. Kern C++17, Schnittstelle C (`include/iec104/iec104.h`).
 
-Stand: 27.11.2026, Version 1.0.2, Linux x86-64.
+Stand: 30.11.2026, Version 1.0.3, Linux x86-64.
 
 ## Sofort nutzen, ohne zu bauen
 
@@ -20,7 +20,7 @@ Läuft auf AlmaLinux/RHEL 9, Ubuntu ab 22.04, Debian 12 und unter WSL2 (glibc ab
 Alles auf einmal unter WSL oder Linux ausprobieren: `bash tools/wsl_ausprobieren.sh` (aus einem Windows-Checkout z. B. `bash /mnt/c/<pfad>/tools/wsl_ausprobieren.sh`). Das Skript holt das Repo nach `~/src/iec104`, prüft die Voraussetzungen und nennt fehlende Pakete, testet die fertige Library, baut aus den Quellen und lässt alle Tests laufen; `--ohne-bauen` lässt den letzten Teil weg.
 
 ```bash
-cd dist/iec104-1.0.2-linux-x86_64
+cd dist/iec104-1.0.3-linux-x86_64
 gcc -Iinclude meine_app.c lib/libiec104.so.1 -Wl,-rpath,'$ORIGIN/lib' -o meine_app   # C
 julia julia/server.jl 2404 &                                                       # Julia: Station
 julia julia/client.jl 127.0.0.1 2404                                               # Julia: Leitstelle
@@ -28,6 +28,14 @@ julia julia/gui/iec104_gui.jl                                                   
 ```
 
 ## Test-GUI und Prüfstand
+
+Starten aus diesem Repo (braucht Julia ab 1.10), dann im Browser `http://localhost:8080`:
+
+```bash
+bash testumgebung.sh              # oder: bash testumgebung.sh 8080 0.0.0.0  (WSL, Windows-Browser)
+```
+
+Das Skript nimmt das neueste fertige Paket unter `dist/` und die fremde Leitstelle aus `testgegenstelle/`.
 
 ![Test-GUI im Browser: Verbindung, Befehl, Befehle mit Laufzeiten, Werteliste mit Prozessabbild, Telegramme im Klartext](docs/bilder/test_gui.png)
 

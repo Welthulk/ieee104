@@ -9,7 +9,7 @@ Julia ruft die C-Schnittstelle direkt mit `ccall` auf. Es gibt kein Paket zu ins
 Binärpaket `iec104-<version>-linux-x86_64.zip` entpacken, dann:
 
 ```bash
-cd iec104-1.0.2-linux-x86_64
+cd iec104-1.0.3-linux-x86_64
 julia julia/server.jl 2404 &             # Station 1, Messwert IOA 100, steigt jede Sekunde
 julia julia/client.jl 127.0.0.1 2404     # Generalabfrage, danach drei spontane Werte
 ```
@@ -159,6 +159,8 @@ end
 ## 7. Test-GUI im Browser
 
 `gui/iec104_gui.jl` ist Test-GUI und Prüfstand mit Oberfläche im Browser. Es braucht nur Julia, keine Pakete.
+
+Im Repo startet sie `bash testumgebung.sh [port] [adresse]` (Default 8080, 127.0.0.1): neuestes Paket unter `dist/` (Ordner oder Zip, das nach `build/testumgebung/` entpackt wird), fremde Leitstelle aus `testgegenstelle/`.
 
 | Reiter | Inhalt |
 | --- | --- |

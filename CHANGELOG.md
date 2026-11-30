@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.3 (30.11.2026)
+
+- `testumgebung.sh` im Hauptordner startet die Test-GUI mit dem neuesten Paket und der Testgegenstelle.
+
 ## 1.0.2 (27.11.2026)
 
 - Teststation: Datenpunkte bekommen auf Wunsch einen Text; er erscheint in der Tabelle der Station und in der Werteliste des Prüfstands.
