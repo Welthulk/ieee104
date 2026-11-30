@@ -8,6 +8,7 @@ Geteilte Library für Linux x86-64 (Release, mit TLS).
 | `include/iec104/iec104.h` | C-Schnittstelle mit Beschreibung jeder Funktion |
 | `LICENSES/` | Lizenzen: Header Apache-2.0, Library proprietär |
 | `julia/` | Anbindung für Julia (`IEC104.jl`) mit Client- und Server-Beispiel, Test-GUI im Browser (`gui/`) |
+| `SHA256SUMS` | Prüfsummen aller Dateien: `sha256sum -c SHA256SUMS` in diesem Ordner |
 | `pruefen.sh` | prüft System, OpenSSL und Julia: `bash pruefen.sh` |
 | `gui.sh` | startet Test-GUI und Prüfstand: `bash gui.sh`, dann `http://localhost:8080` |
 | `beispiel.sh` | Julia-Station und -Leitstelle gegeneinander: `bash beispiel.sh` |

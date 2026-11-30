@@ -9,6 +9,7 @@ Dieser Ordner enthält drei gebaute Beispielprogramme der Bibliothek lib60870 (V
 | `lib60870-C/build/examples/cs104_client_no_threads/cs104_client_no_threads` | bleibt verbunden, nur STARTDT |
 | `COPYING` | Lizenz: GNU General Public License, Version 3 |
 | `lib60870-2.4.1-quellen.tar.gz` | vollständige Quellen genau dieses Stands (Tag v2.4.1) |
+| `SHA256SUMS` | Prüfsummen aller Dateien: `sha256sum -c SHA256SUMS` in diesem Ordner |
 
 ## Abgrenzung
 

@@ -28,6 +28,7 @@
 # | foreign.pem/.key         | localhost, von der fremden CA                      |
 
 set -eu
+umask 077   # keys and the CA are readable by the owner only
 
 OUT="${1:?Zielverzeichnis fehlt}"
 KEYTYPE="${2:-ec}"

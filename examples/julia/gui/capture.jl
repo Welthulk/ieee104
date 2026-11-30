@@ -182,6 +182,10 @@ end
 # --- Link, network, transport -------------------------------------------------------
 
 function packet!(r::Reader, t::Float64, link::Int, p::AbstractVector{UInt8})
+    # A timestamp from the file that is no plausible time (crafted or broken
+    # file, e.g. resolution 2^-127) would make the time display fail later:
+    # such a packet gets the time of reading instead.
+    (isfinite(t) && 0 <= t <= 4_102_444_800) || (t = time())   # up to the year 2100
     r.packets += 1
     ip = link_payload(link, p)
     ip === nothing && (r.skipped += 1; return)

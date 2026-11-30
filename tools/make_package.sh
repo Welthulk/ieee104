@@ -169,6 +169,8 @@ GLIBCXX="$(newest GLIBCXX_)"
 not_above "$GLIBC" 2.34 || fail "braucht glibc $GLIBC (höchstens 2.34)"
 not_above "${OPENSSL:-3.0.0}" 3.0.0 || fail "braucht OpenSSL $OPENSSL (höchstens 3.0.0)"
 
+# Prüfsummen aller Dateien des Pakets (sha256sum -c SHA256SUMS im Paketordner).
+(cd "$P" && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > SHA256SUMS)
 (cd "$WORK/bin" && zip -q -r "$ROOT/$BOUT" "$BIN")
 echo "make_package: $BOUT (glibc $GLIBC, libstdc++ $GLIBCXX, OpenSSL $OPENSSL)"
 

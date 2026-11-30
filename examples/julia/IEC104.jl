@@ -272,7 +272,8 @@ function server_create(config::LinkConfig, callbacks::Callbacks)
                 (Ref{LinkConfig}, Ref{Callbacks}, Ref{Ptr{Cvoid}}), config, callbacks, out))
     return out[]
 end
-server_listen(s, port::Integer; address = C_NULL) =
+# Default 127.0.0.1: a station that other computers can reach needs the address explicitly.
+server_listen(s, port::Integer; address = "127.0.0.1") =
     check(ccall((:iec104_server_listen, LIB), Cint, (Ptr{Cvoid}, Cstring, UInt16), s, address, port))
 server_port(s) = Int(ccall((:iec104_server_port, LIB), UInt16, (Ptr{Cvoid},), s))
 server_add_point(s, station::Integer, o::Object, groups::Integer = 1) =

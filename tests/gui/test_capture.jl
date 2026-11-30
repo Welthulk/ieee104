@@ -108,6 +108,16 @@ end
         @test ev[1].src == "10.0.0.9:51000" && ev[1].dst == "10.0.0.5:2404"
     end
 
+    # Review G4: an implausible timestamp (crafted file) gets the time of
+    # reading instead of breaking the time display later.
+    let d = pcapng(session(; wrap = ether))
+        d[61:64] .= 0xff                 # high word of the first packet's timestamp
+        r = Reader(); feed!(r, d)
+        ev = events!(r)
+        @test all(e -> isfinite(e.time) && e.time <= 4_102_444_800, ev)
+        @test count(e -> e.kind == :frame, ev) == 6
+    end
+
     # "tcpdump -i any": Linux cooked v2
     r = Reader(); feed!(r, pcap(session(; wrap = sll2); link = 276))
     @test frames(r) == EXPECTED

@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 SOPTIM AG
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# Author: Udo Schmitz (SOPTIM AG)
+# All rights reserved by SOPTIM AG.
+#
+# Vorlage für GitLab CI. Aktiv wird sie erst als .gitlab-ci.yml im
+# Hauptordner (cp tools/ci/gitlab-ci.yml .gitlab-ci.yml); vorher prüfen, ob
+# ein Runner mit Docker bereitsteht. Jeder Job baut in einem frischen
+# Container und richtet die Werkzeuge mit tools/setup_tools.sh ein.
+#
+#   test         Unit-Tests, Selbsttests, Doku-Prüfungen (Preset debug)
+#   sanitizer    alle Tests mit AddressSanitizer und UBSan (Preset asan)
+#   tidy         clang-tidy über die Library, Warnungen sind Fehler (Preset clang)
+#   fuzz         jeder Fuzzer 60 s (Preset fuzz)
+
+image: almalinux:9
+
+default:
+  before_script:
+    - dnf install -y epel-release
+    - bash tools/setup_tools.sh
+
+test:
+  script:
+    - cmake --preset debug
+    - cmake --build --preset debug
+    - ctest --preset debug --output-on-failure
+
+sanitizer:
+  script:
+    - cmake --preset asan
+    - cmake --build --preset asan
+    - ctest --preset asan --output-on-failure
+
+tidy:
+  script:
+    - cmake --preset clang
+    - cmake --build --preset clang 2>&1 | tee tidy.log
+    - "! grep -E 'warning:|error:' tidy.log"
+
+fuzz:
+  script:
+    - cmake --preset fuzz
+    - cmake --build --preset fuzz
+    - tools/make_fuzz_seeds.sh
+    - mkdir -p fuzz/corpus_apci fuzz/corpus_session fuzz/corpus_paths
+    - ./build/fuzz/fuzz_codec -max_total_time=60 fuzz/corpus
+    - ./build/fuzz/fuzz_apci -max_total_time=60 fuzz/corpus_apci
+    - ./build/fuzz/fuzz_session -max_total_time=60 fuzz/corpus_session
+    - ./build/fuzz/fuzz_paths -max_total_time=60 fuzz/corpus_paths
