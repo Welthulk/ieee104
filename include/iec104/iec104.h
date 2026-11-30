@@ -13,7 +13,8 @@
  *
  * Rules for this header (see docs/02_Technik_und_Quellen.md, "Sprache und Architektur"):
  *   - no C++ types, no STL types, no exceptions crossing this boundary;
- *   - every error is reported as an ::iec104_status return code;
+ *   - every error is reported as an ::iec104_status return code; running out
+ *     of memory ends the process instead (see ::IEC104_NOEXCEPT);
  *   - every exported symbol carries ::IEC104_API.
  *
  * Contents:
@@ -52,6 +53,21 @@
 #endif
 #else
 #define IEC104_API __attribute__((visibility("default")))
+#endif
+
+/**
+ * @brief Marks every function of this header as not throwing (C++ callers).
+ *
+ * The library is built without C++ exceptions. Errors come back as
+ * ::iec104_status; only running out of memory cannot be reported that way:
+ * it ends the process (std::terminate) instead of throwing into the caller.
+ * The library's own memory use is bounded (queues, buffers, connections; see
+ * docs/06_Anleitung.md, "Regeln").
+ */
+#ifdef __cplusplus
+#define IEC104_NOEXCEPT noexcept
+#else
+#define IEC104_NOEXCEPT
 #endif
 
 #ifdef __cplusplus
@@ -131,7 +147,7 @@ typedef enum iec104_status {
  *
  * @return Pointer to a static, NUL-terminated string. Never NULL.
  */
-IEC104_API const char* iec104_version_string(void);
+IEC104_API const char* iec104_version_string(void) IEC104_NOEXCEPT;
 
 /**
  * @brief Returns a short English description of a status code.
@@ -143,7 +159,7 @@ IEC104_API const char* iec104_version_string(void);
  * @return Pointer to a static, NUL-terminated string. Never NULL. Unknown values
  *         yield "unknown status".
  */
-IEC104_API const char* iec104_status_string(iec104_status status);
+IEC104_API const char* iec104_status_string(iec104_status status) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* Connection parameters and events                                          */
@@ -178,7 +194,7 @@ typedef struct iec104_link_config {
 } iec104_link_config;
 
 /** @brief Fills @p config with the default values of the standard. Does nothing for NULL. */
-IEC104_API void iec104_link_config_init(iec104_link_config* config);
+IEC104_API void iec104_link_config_init(iec104_link_config* config) IEC104_NOEXCEPT;
 
 /** @brief State of one connection, as reported to the state callback. */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -211,9 +227,9 @@ typedef enum iec104_close_reason {
 } iec104_close_reason;
 
 /** @brief Short English name of a link state. Never NULL. */
-IEC104_API const char* iec104_link_state_string(iec104_link_state state);
+IEC104_API const char* iec104_link_state_string(iec104_link_state state) IEC104_NOEXCEPT;
 /** @brief Short English name of a close reason. Never NULL. */
-IEC104_API const char* iec104_close_reason_string(iec104_close_reason reason);
+IEC104_API const char* iec104_close_reason_string(iec104_close_reason reason) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* TLS (IEC 62351-3)                                                         */
@@ -267,10 +283,10 @@ typedef struct iec104_tls_config {
 } iec104_tls_config;
 
 /** @brief Defaults (see ::iec104_tls_config); all files empty. Does nothing for NULL. */
-IEC104_API void iec104_tls_config_init(iec104_tls_config* config);
+IEC104_API void iec104_tls_config_init(iec104_tls_config* config) IEC104_NOEXCEPT;
 
 /** @brief 1 if the library was built with TLS support, else 0. */
-IEC104_API int iec104_tls_available(void);
+IEC104_API int iec104_tls_available(void) IEC104_NOEXCEPT;
 
 /** @brief Security events of TLS connections (see on_security). */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -290,7 +306,7 @@ typedef enum iec104_security_event {
 } iec104_security_event;
 
 /** @brief Short English name of a security event. Never NULL. */
-IEC104_API const char* iec104_security_event_string(iec104_security_event event);
+IEC104_API const char* iec104_security_event_string(iec104_security_event event) IEC104_NOEXCEPT;
 
 /** @brief Details of an open TLS connection. */
 typedef struct iec104_tls_info {
@@ -331,11 +347,12 @@ typedef struct iec104_time {
  * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE
  *         outside 2000..2099.
  */
-IEC104_API iec104_status iec104_time_from_unix_ms(int64_t unix_ms, iec104_time* out);
+IEC104_API iec104_status iec104_time_from_unix_ms(int64_t unix_ms,
+                                                  iec104_time* out) IEC104_NOEXCEPT;
 
 /** @brief Converts an iec104_time taken as UTC into milliseconds since 1970.
  *  0 for NULL or a year before 2000. */
-IEC104_API int64_t iec104_time_to_unix_ms(const iec104_time* time);
+IEC104_API int64_t iec104_time_to_unix_ms(const iec104_time* time) IEC104_NOEXCEPT;
 
 /** @brief Quality bits (QDS and the quality part of SIQ/DIQ). */
 #define IEC104_QUALITY_OVERFLOW 0x01U    /**< OV: value beyond the range of the representation. */
@@ -441,7 +458,7 @@ typedef struct iec104_asdu_info {
  * @return Pointer to a static, NUL-terminated string. Never NULL. Types
  *         outside the table (unknown, private) yield "unknown type".
  */
-IEC104_API const char* iec104_type_name(uint8_t type);
+IEC104_API const char* iec104_type_name(uint8_t type) IEC104_NOEXCEPT;
 
 /**
  * @brief Decodes a complete ASDU into its data unit identifier and objects.
@@ -470,7 +487,8 @@ IEC104_API const char* iec104_type_name(uint8_t type);
  */
 IEC104_API iec104_status iec104_decode_asdu(const iec104_link_config* config, const uint8_t* asdu,
                                             size_t length, iec104_asdu_info* info,
-                                            iec104_object* objects, size_t capacity, size_t* count);
+                                            iec104_object* objects, size_t capacity,
+                                            size_t* count) IEC104_NOEXCEPT;
 
 /** @brief Final result of a command sent by the client (see on_command_result). */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -485,7 +503,7 @@ typedef enum iec104_command_result {
 } iec104_command_result;
 
 /** @brief Short English name of a command result. Never NULL. */
-IEC104_API const char* iec104_command_result_string(iec104_command_result result);
+IEC104_API const char* iec104_command_result_string(iec104_command_result result) IEC104_NOEXCEPT;
 
 /**
  * @brief Callbacks of a server or client. Every pointer may be NULL.
@@ -573,7 +591,7 @@ typedef void (*iec104_log_fn)(void* user, iec104_log_level level, uint32_t conne
                               const char* message);
 
 /** @brief Short name of a log level ("error", "warning", ...). Never NULL. */
-IEC104_API const char* iec104_log_level_string(iec104_log_level level);
+IEC104_API const char* iec104_log_level_string(iec104_log_level level) IEC104_NOEXCEPT;
 
 /** @brief Counters of one connection since it was opened. */
 typedef struct iec104_link_stats {
@@ -614,7 +632,7 @@ typedef struct iec104_server iec104_server;
  */
 IEC104_API iec104_status iec104_server_create(const iec104_link_config* config,
                                               const iec104_callbacks* callbacks,
-                                              iec104_server** out);
+                                              iec104_server** out) IEC104_NOEXCEPT;
 
 /**
  * @brief Starts listening.
@@ -627,10 +645,10 @@ IEC104_API iec104_status iec104_server_create(const iec104_link_config* config,
  *         IEC104_ERR_IO if the port cannot be bound (e.g. in use).
  */
 IEC104_API iec104_status iec104_server_listen(iec104_server* server, const char* address,
-                                              uint16_t port);
+                                              uint16_t port) IEC104_NOEXCEPT;
 
 /** @brief The port the server listens on (useful after port 0), 0 if not listening. */
-IEC104_API uint16_t iec104_server_port(const iec104_server* server);
+IEC104_API uint16_t iec104_server_port(const iec104_server* server) IEC104_NOEXCEPT;
 
 /**
  * @brief Does all pending work: accept, receive, timers, send, callbacks.
@@ -640,7 +658,7 @@ IEC104_API uint16_t iec104_server_port(const iec104_server* server);
  *                   The call returns earlier when a timer is due.
  * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_IO if poll() fails.
  */
-IEC104_API iec104_status iec104_server_poll(iec104_server* server, int timeout_ms);
+IEC104_API iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) IEC104_NOEXCEPT;
 
 /**
  * @brief Sends an ASDU on one connection, or on all started connections.
@@ -656,10 +674,11 @@ IEC104_API iec104_status iec104_server_poll(iec104_server* server, int timeout_m
  *         is full (for 0: on at least one connection); poll and retry.
  */
 IEC104_API iec104_status iec104_server_send_asdu(iec104_server* server, uint32_t connection,
-                                                 const uint8_t* asdu, size_t length);
+                                                 const uint8_t* asdu,
+                                                 size_t length) IEC104_NOEXCEPT;
 
 /** @brief Number of open connections. */
-IEC104_API size_t iec104_server_connection_count(const iec104_server* server);
+IEC104_API size_t iec104_server_connection_count(const iec104_server* server) IEC104_NOEXCEPT;
 
 /** @brief Default of iec104_server_set_max_connections(). */
 #define IEC104_DEFAULT_MAX_CONNECTIONS 16
@@ -676,7 +695,8 @@ IEC104_API size_t iec104_server_connection_count(const iec104_server* server);
  * @param max    1..65535.
  * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE for 0.
  */
-IEC104_API iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t max);
+IEC104_API iec104_status iec104_server_set_max_connections(iec104_server* server,
+                                                           uint32_t max) IEC104_NOEXCEPT;
 
 /** @brief What happens when an event arrives at a full event buffer. */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -706,7 +726,7 @@ typedef struct iec104_server_options {
 } iec104_server_options;
 
 /** @brief Fills @p options with the defaults. Does nothing for NULL. */
-IEC104_API void iec104_server_options_init(iec104_server_options* options);
+IEC104_API void iec104_server_options_init(iec104_server_options* options) IEC104_NOEXCEPT;
 
 /**
  * @brief Applies options.
@@ -714,8 +734,8 @@ IEC104_API void iec104_server_options_init(iec104_server_options* options);
  *         for cause_of_init above 127 or an event buffer size outside
  *         1..IEC104_MAX_EVENT_BUFFER. On error nothing is changed.
  */
-IEC104_API iec104_status iec104_server_set_options(iec104_server* server,
-                                                   const iec104_server_options* options);
+IEC104_API iec104_status iec104_server_set_options(
+    iec104_server* server, const iec104_server_options* options) IEC104_NOEXCEPT;
 
 /* Redundancy groups (edition 2, clause 10) -------------------------------- */
 
@@ -746,7 +766,7 @@ typedef struct iec104_group_config {
 } iec104_group_config;
 
 /** @brief Defaults: any address, 1000 events, drop oldest. Does nothing for NULL. */
-IEC104_API void iec104_group_config_init(iec104_group_config* config);
+IEC104_API void iec104_group_config_init(iec104_group_config* config) IEC104_NOEXCEPT;
 
 /**
  * @brief Adds a redundancy group (before iec104_server_listen()).
@@ -765,7 +785,7 @@ IEC104_API void iec104_group_config_init(iec104_group_config* config);
  */
 IEC104_API iec104_status iec104_server_add_group(iec104_server* server,
                                                  const iec104_group_config* config,
-                                                 uint32_t* group);
+                                                 uint32_t* group) IEC104_NOEXCEPT;
 
 /** @brief State and counters of a redundancy group. */
 typedef struct iec104_group_stats {
@@ -786,11 +806,11 @@ typedef struct iec104_group_stats {
  *         connection's own group ends with the connection).
  */
 IEC104_API iec104_status iec104_server_get_group_stats(const iec104_server* server, uint32_t group,
-                                                       iec104_group_stats* out);
+                                                       iec104_group_stats* out) IEC104_NOEXCEPT;
 
 /** @brief Group of a connection, 0 if the connection does not exist. */
 IEC104_API uint32_t iec104_server_connection_group(const iec104_server* server,
-                                                   uint32_t connection);
+                                                   uint32_t connection) IEC104_NOEXCEPT;
 
 /**
  * @brief Adds a data point to the server's process image (or replaces it).
@@ -810,7 +830,8 @@ IEC104_API uint32_t iec104_server_connection_group(const iec104_server* server,
  *         IEC104_ERR_OUT_OF_RANGE for a value outside its range.
  */
 IEC104_API iec104_status iec104_server_add_point(iec104_server* server, uint16_t common_address,
-                                                 const iec104_object* point, uint16_t groups);
+                                                 const iec104_object* point,
+                                                 uint16_t groups) IEC104_NOEXCEPT;
 
 /** @brief How a command point is operated. */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -851,7 +872,7 @@ typedef enum iec104_command_model {
 IEC104_API iec104_status iec104_server_add_command(iec104_server* server, uint16_t common_address,
                                                    uint32_t ioa, uint8_t type,
                                                    iec104_command_model model,
-                                                   uint32_t select_timeout_ms);
+                                                   uint32_t select_timeout_ms) IEC104_NOEXCEPT;
 
 /**
  * @brief Updates a point of the image and sends it spontaneously (cause 3).
@@ -870,7 +891,10 @@ IEC104_API iec104_status iec104_server_add_command(iec104_server* server, uint16
  *         IEC104_OVERFLOW_REJECT.
  */
 IEC104_API iec104_status iec104_server_update(iec104_server* server, uint16_t common_address,
-                                              const iec104_object* object);
+                                              const iec104_object* object) IEC104_NOEXCEPT;
+
+/** @brief Most objects in one call of iec104_server_send(). Since 1.1. */
+#define IEC104_MAX_SEND_OBJECTS 65535
 
 /**
  * @brief Sends objects of one type with a chosen cause (e.g. periodic, cause 1).
@@ -890,7 +914,8 @@ IEC104_API iec104_status iec104_server_update(iec104_server* server, uint16_t co
  * @param count Number of @p objects.
  * @param connection Connection id, or 0 = all (see table).
  * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL, count 0, mixed or
- *         unsupported types; IEC104_ERR_OUT_OF_RANGE for a bad value;
+ *         unsupported types; IEC104_ERR_OUT_OF_RANGE for a bad value or more
+ *         than IEC104_MAX_SEND_OBJECTS objects;
  *         IEC104_ERR_WRONG_STATE if the connection is not started, or for
  *         cause 1/2 if no connection is active (also if there is no group at
  *         all); IEC104_ERR_WOULD_BLOCK if the send queue of the connection is
@@ -898,7 +923,8 @@ IEC104_API iec104_status iec104_server_update(iec104_server* server, uint16_t co
  */
 IEC104_API iec104_status iec104_server_send(iec104_server* server, uint32_t connection,
                                             uint16_t common_address, uint8_t cause,
-                                            const iec104_object* objects, size_t count);
+                                            const iec104_object* objects,
+                                            size_t count) IEC104_NOEXCEPT;
 
 /**
  * @brief Sets the log callback; messages up to @p max_level are passed on.
@@ -907,7 +933,7 @@ IEC104_API iec104_status iec104_server_send(iec104_server* server, uint32_t conn
  * @p fn NULL switches logging off.
  */
 IEC104_API void iec104_server_set_log(iec104_server* server, iec104_log_level max_level,
-                                      iec104_log_fn fn, void* user);
+                                      iec104_log_fn fn, void* user) IEC104_NOEXCEPT;
 
 /**
  * @brief Counters of one connection.
@@ -915,7 +941,7 @@ IEC104_API void iec104_server_set_log(iec104_server* server, iec104_log_level ma
  *         if the connection does not exist (any more).
  */
 IEC104_API iec104_status iec104_server_get_stats(const iec104_server* server, uint32_t connection,
-                                                 iec104_link_stats* out);
+                                                 iec104_link_stats* out) IEC104_NOEXCEPT;
 
 /**
  * @brief Switches TLS on for connections accepted from now on.
@@ -931,7 +957,7 @@ IEC104_API iec104_status iec104_server_get_stats(const iec104_server* server, ui
  *         without TLS support. On error the previous settings stay.
  */
 IEC104_API iec104_status iec104_server_set_tls(iec104_server* server,
-                                               const iec104_tls_config* config);
+                                               const iec104_tls_config* config) IEC104_NOEXCEPT;
 
 /**
  * @brief TLS details of an open connection.
@@ -939,10 +965,11 @@ IEC104_API iec104_status iec104_server_set_tls(iec104_server* server,
  *         exist, is not TLS or the handshake is not complete.
  */
 IEC104_API iec104_status iec104_server_get_tls_info(const iec104_server* server,
-                                                    uint32_t connection, iec104_tls_info* out);
+                                                    uint32_t connection,
+                                                    iec104_tls_info* out) IEC104_NOEXCEPT;
 
 /** @brief Closes all connections and the listening socket and frees the handle. NULL is ignored. */
-IEC104_API void iec104_server_destroy(iec104_server* server);
+IEC104_API void iec104_server_destroy(iec104_server* server) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* Client (controlling station)                                              */
@@ -954,7 +981,7 @@ typedef struct iec104_client iec104_client;
 /** @brief Creates a client. Arguments as for iec104_server_create(). */
 IEC104_API iec104_status iec104_client_create(const iec104_link_config* config,
                                               const iec104_callbacks* callbacks,
-                                              iec104_client** out);
+                                              iec104_client** out) IEC104_NOEXCEPT;
 
 /**
  * @brief Starts connecting; completion is reported by the state callback (STOPPED).
@@ -967,15 +994,15 @@ IEC104_API iec104_status iec104_client_create(const iec104_link_config* config,
  *         IEC104_ERR_IO if the connect fails at once.
  */
 IEC104_API iec104_status iec104_client_connect(iec104_client* client, const char* host,
-                                               uint16_t port);
+                                               uint16_t port) IEC104_NOEXCEPT;
 
 /** @brief Sends STARTDT act. @return IEC104_OK or IEC104_ERR_WRONG_STATE if not STOPPED. */
-IEC104_API iec104_status iec104_client_start(iec104_client* client);
+IEC104_API iec104_status iec104_client_start(iec104_client* client) IEC104_NOEXCEPT;
 /** @brief Sends STOPDT act. @return IEC104_OK or IEC104_ERR_WRONG_STATE if not STARTED. */
-IEC104_API iec104_status iec104_client_stop(iec104_client* client);
+IEC104_API iec104_status iec104_client_stop(iec104_client* client) IEC104_NOEXCEPT;
 
 /** @brief As iec104_server_poll(). */
-IEC104_API iec104_status iec104_client_poll(iec104_client* client, int timeout_ms);
+IEC104_API iec104_status iec104_client_poll(iec104_client* client, int timeout_ms) IEC104_NOEXCEPT;
 
 /**
  * @brief Sends an ASDU.
@@ -983,7 +1010,7 @@ IEC104_API iec104_status iec104_client_poll(iec104_client* client, int timeout_m
  *         IEC104_ERR_WOULD_BLOCK if the window k is full (poll and retry).
  */
 IEC104_API iec104_status iec104_client_send_asdu(iec104_client* client, const uint8_t* asdu,
-                                                 size_t length);
+                                                 size_t length) IEC104_NOEXCEPT;
 
 /** @brief Time limits of the client for commands. */
 typedef struct iec104_client_options {
@@ -995,11 +1022,11 @@ typedef struct iec104_client_options {
 } iec104_client_options;
 
 /** @brief Fills @p options with the defaults. Does nothing for NULL. */
-IEC104_API void iec104_client_options_init(iec104_client_options* options);
+IEC104_API void iec104_client_options_init(iec104_client_options* options) IEC104_NOEXCEPT;
 
 /** @brief Applies options. @return IEC104_OK or IEC104_ERR_INVALID_ARGUMENT for NULL. */
-IEC104_API iec104_status iec104_client_set_options(iec104_client* client,
-                                                   const iec104_client_options* options);
+IEC104_API iec104_status iec104_client_set_options(
+    iec104_client* client, const iec104_client_options* options) IEC104_NOEXCEPT;
 
 /**
  * @brief Sends one object with cause activation (6), e.g. a command or a set point.
@@ -1017,7 +1044,7 @@ IEC104_API iec104_status iec104_client_set_options(iec104_client* client,
  *         if not STARTED; IEC104_ERR_WOULD_BLOCK if the window k is full.
  */
 IEC104_API iec104_status iec104_client_send_command(iec104_client* client, uint16_t common_address,
-                                                    const iec104_object* command);
+                                                    const iec104_object* command) IEC104_NOEXCEPT;
 
 /**
  * @brief Select before operate in one call: sends the select, and after its
@@ -1032,7 +1059,7 @@ IEC104_API iec104_status iec104_client_send_command(iec104_client* client, uint1
  */
 IEC104_API iec104_status iec104_client_select_execute(iec104_client* client,
                                                       uint16_t common_address,
-                                                      const iec104_object* command);
+                                                      const iec104_object* command) IEC104_NOEXCEPT;
 
 /**
  * @brief Read command (type 102, cause 5 "request") for one information object.
@@ -1047,30 +1074,30 @@ IEC104_API iec104_status iec104_client_select_execute(iec104_client* client,
  * @return As iec104_client_send_command().
  */
 IEC104_API iec104_status iec104_client_read(iec104_client* client, uint16_t common_address,
-                                            uint32_t ioa);
+                                            uint32_t ioa) IEC104_NOEXCEPT;
 
 /** @brief General (qoi 20) or group (21..36) interrogation; results via on_object. */
 IEC104_API iec104_status iec104_client_interrogation(iec104_client* client, uint16_t common_address,
-                                                     uint8_t qoi);
+                                                     uint8_t qoi) IEC104_NOEXCEPT;
 
 /** @brief Counter interrogation: rqt 1..4 = group, 5 = all; frz 0 = read .. 3 = reset. */
 IEC104_API iec104_status iec104_client_counter_interrogation(iec104_client* client,
                                                              uint16_t common_address, uint8_t rqt,
-                                                             uint8_t frz);
+                                                             uint8_t frz) IEC104_NOEXCEPT;
 
 /** @brief Clock synchronization command (type 103) with @p time. */
 IEC104_API iec104_status iec104_client_clock_sync(iec104_client* client, uint16_t common_address,
-                                                  const iec104_time* time);
+                                                  const iec104_time* time) IEC104_NOEXCEPT;
 
 /** @brief Current state; IEC104_LINK_CLOSED before connect and after close. */
-IEC104_API iec104_link_state iec104_client_state(const iec104_client* client);
+IEC104_API iec104_link_state iec104_client_state(const iec104_client* client) IEC104_NOEXCEPT;
 
 /** @brief Closes the connection (reported as IEC104_CLOSE_LOCAL on the next poll). */
-IEC104_API void iec104_client_close(iec104_client* client);
+IEC104_API void iec104_client_close(iec104_client* client) IEC104_NOEXCEPT;
 
 /** @brief As iec104_server_set_log(). */
 IEC104_API void iec104_client_set_log(iec104_client* client, iec104_log_level max_level,
-                                      iec104_log_fn fn, void* user);
+                                      iec104_log_fn fn, void* user) IEC104_NOEXCEPT;
 
 /**
  * @brief Counters of the current (or last) connection.
@@ -1078,7 +1105,7 @@ IEC104_API void iec104_client_set_log(iec104_client* client, iec104_log_level ma
  *         before the first connect.
  */
 IEC104_API iec104_status iec104_client_get_stats(const iec104_client* client,
-                                                 iec104_link_stats* out);
+                                                 iec104_link_stats* out) IEC104_NOEXCEPT;
 
 /**
  * @brief Uses TLS for the next connect (see iec104_server_set_tls()).
@@ -1087,11 +1114,11 @@ IEC104_API iec104_status iec104_client_get_stats(const iec104_client* client,
  * the settings changed in between.
  */
 IEC104_API iec104_status iec104_client_set_tls(iec104_client* client,
-                                               const iec104_tls_config* config);
+                                               const iec104_tls_config* config) IEC104_NOEXCEPT;
 
 /** @brief TLS details of the open connection (see iec104_server_get_tls_info()). */
 IEC104_API iec104_status iec104_client_get_tls_info(const iec104_client* client,
-                                                    iec104_tls_info* out);
+                                                    iec104_tls_info* out) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* Client with several paths (path redundancy)                               */
@@ -1152,7 +1179,7 @@ typedef struct iec104_path_options {
 } iec104_path_options;
 
 /** @brief Fills @p options with the defaults. Does nothing for NULL. */
-IEC104_API void iec104_path_options_init(iec104_path_options* options);
+IEC104_API void iec104_path_options_init(iec104_path_options* options) IEC104_NOEXCEPT;
 
 /**
  * @brief Starts connecting all paths; completion of each is logged, the
@@ -1180,12 +1207,12 @@ IEC104_API void iec104_path_options_init(iec104_path_options* options);
  * iec104_client_stop() and iec104_client_close() end all paths without a
  * switch-over: stop reports one path callback with leading = 0, close none.
  */
-IEC104_API iec104_status iec104_client_connect_paths(iec104_client* client,
-                                                     const iec104_path_config* paths, size_t count,
-                                                     const iec104_path_options* options);
+IEC104_API iec104_status
+iec104_client_connect_paths(iec104_client* client, const iec104_path_config* paths, size_t count,
+                            const iec104_path_options* options) IEC104_NOEXCEPT;
 
 /** @brief The leading path, 1..count; 0 if none leads or the client has no paths. */
-IEC104_API uint32_t iec104_client_leading_path(const iec104_client* client);
+IEC104_API uint32_t iec104_client_leading_path(const iec104_client* client) IEC104_NOEXCEPT;
 
 /** @brief State and counters of one path. */
 typedef struct iec104_path_info {
@@ -1213,7 +1240,7 @@ typedef struct iec104_path_info {
  *         IEC104_ERR_WRONG_STATE if the client has no paths.
  */
 IEC104_API iec104_status iec104_client_get_path_info(const iec104_client* client, uint32_t path,
-                                                     iec104_path_info* out);
+                                                     iec104_path_info* out) IEC104_NOEXCEPT;
 
 /** @brief A switch-over of the leading path. */
 typedef struct iec104_path_switch {
@@ -1233,7 +1260,7 @@ typedef void (*iec104_path_fn)(void* user, const iec104_path_switch* event);
 
 /** @brief Sets the path callback (NULL = off). */
 IEC104_API void iec104_client_set_path_callback(iec104_client* client, iec104_path_fn fn,
-                                                void* user);
+                                                void* user) IEC104_NOEXCEPT;
 
 /** @brief Faults for tests, see iec104_client_disturb_path(). */
 /* NOLINTNEXTLINE(cppcoreguidelines-use-enum-class) */
@@ -1250,7 +1277,7 @@ typedef enum iec104_path_fault {
  *         SILENT) the path has no connection.
  */
 IEC104_API iec104_status iec104_client_disturb_path(iec104_client* client, uint32_t path,
-                                                    iec104_path_fault fault);
+                                                    iec104_path_fault fault) IEC104_NOEXCEPT;
 
 /* ------------------------------------------------------------------------- */
 /* Configuration file                                                        */
@@ -1278,7 +1305,7 @@ typedef struct iec104_config {
 } iec104_config;
 
 /** @brief Defaults of all parts (standard values, host "", port 2404). Does nothing for NULL. */
-IEC104_API void iec104_config_init(iec104_config* config);
+IEC104_API void iec104_config_init(iec104_config* config) IEC104_NOEXCEPT;
 
 /**
  * @brief Reads a configuration file into @p config (keys not in the file keep their value).
@@ -1318,10 +1345,10 @@ IEC104_API void iec104_config_init(iec104_config* config);
  *         type; IEC104_ERR_IO if the file cannot be read.
  */
 IEC104_API iec104_status iec104_config_load(const char* path, iec104_config* config,
-                                            int* error_line);
+                                            int* error_line) IEC104_NOEXCEPT;
 
 /** @brief Closes the connection and frees the handle. NULL is ignored. */
-IEC104_API void iec104_client_destroy(iec104_client* client);
+IEC104_API void iec104_client_destroy(iec104_client* client) IEC104_NOEXCEPT;
 
 #ifdef __cplusplus
 } /* extern "C" */

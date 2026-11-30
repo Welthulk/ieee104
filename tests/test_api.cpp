@@ -60,3 +60,25 @@ TEST(Api, PointsMustBeEncodable) {
     EXPECT_NE(iec104_server_add_point(s, 1, &big, 1), IEC104_OK);
     iec104_server_destroy(s);
 }
+
+// Rule: sizes given by the caller are checked before anything is allocated
+// for them (review finding R2): a huge count is a status, not an abort.
+TEST(Api, SendCountIsChecked) {
+    iec104_server* s = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &s), IEC104_OK);
+    iec104_object o{};
+    o.type = 13;
+    o.ioa = 1;
+    EXPECT_EQ(iec104_server_send(s, 0, 1, IEC104_COT_SPONTANEOUS, &o, SIZE_MAX / 2U),
+              IEC104_ERR_OUT_OF_RANGE);
+    EXPECT_EQ(iec104_server_send(s, 0, 1, IEC104_COT_SPONTANEOUS, &o, IEC104_MAX_SEND_OBJECTS + 1U),
+              IEC104_ERR_OUT_OF_RANGE);
+    iec104_server_destroy(s);
+}
+
+// Rule: every function of the C API is noexcept for C++ callers: nothing
+// thrown inside can reach the caller (it ends the process instead).
+static_assert(noexcept(iec104_version_string()), "C API must be noexcept");
+static_assert(noexcept(iec104_server_poll(nullptr, 0)), "C API must be noexcept");
+static_assert(noexcept(iec104_client_connect_paths(nullptr, nullptr, 0, nullptr)),
+              "C API must be noexcept");

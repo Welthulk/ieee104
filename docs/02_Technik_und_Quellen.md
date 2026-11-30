@@ -22,6 +22,8 @@ Stand: 25.11.2026 · Normstand IEC 60870-5-104 Ed. 2.1 (2016) mit COR1:2023 · Q
 
 Keine Schicht hängt von einer höheren ab. Codec, Zustandsmaschine und Session sind ohne Netz und mit simulierter Zeit testbar.
 
+Fehler: C++ ohne Ausnahmen (`-fno-exceptions`), Fehler kommen als `iec104_status`. `noexcept` heißt hier: Keine Ausnahme verlässt die Funktion; reicht der Speicher nicht, endet der Prozess (`std::terminate`). Damit das selten genug ist, sind alle Puffer begrenzt und Größen der Aufrufer werden vorher geprüft.
+
 ## APCI
 
 APDU = 0x68, Längenoktett, 4 Steueroktette, ASDU. Länge ≤ 253, also APDU ≤ 255 und ASDU ≤ 249 Oktette [WS].

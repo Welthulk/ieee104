@@ -712,7 +712,8 @@ iec104_status make_slot(iec104_client& client, const iec104_path_config& a, std:
 extern "C" {
 
 iec104_status iec104_client_create(const iec104_link_config* config,
-                                   const iec104_callbacks* callbacks, iec104_client** out) {
+                                   const iec104_callbacks* callbacks,
+                                   iec104_client** out) noexcept {
     if (out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -736,7 +737,8 @@ iec104_status iec104_client_create(const iec104_link_config* config,
     return *out != nullptr ? IEC104_OK : IEC104_ERR_INTERNAL;
 }
 
-iec104_status iec104_client_connect(iec104_client* client, const char* host, uint16_t port) {
+iec104_status iec104_client_connect(iec104_client* client, const char* host,
+                                    uint16_t port) noexcept {
     if (client == nullptr || host == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -764,7 +766,7 @@ iec104_status iec104_client_connect(iec104_client* client, const char* host, uin
     return IEC104_OK;
 }
 
-iec104_status iec104_client_start(iec104_client* client) {
+iec104_status iec104_client_start(iec104_client* client) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -786,7 +788,7 @@ iec104_status iec104_client_start(iec104_client* client) {
     return link != nullptr ? link->start(now) : IEC104_ERR_WRONG_STATE;
 }
 
-iec104_status iec104_client_stop(iec104_client* client) {
+iec104_status iec104_client_stop(iec104_client* client) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -812,7 +814,7 @@ iec104_status iec104_client_stop(iec104_client* client) {
     return link != nullptr ? link->stop(now) : IEC104_ERR_WRONG_STATE;
 }
 
-iec104_status iec104_client_poll(iec104_client* client, int timeout_ms) {
+iec104_status iec104_client_poll(iec104_client* client, int timeout_ms) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -830,7 +832,8 @@ iec104_status iec104_client_poll(iec104_client* client, int timeout_ms) {
     return st;
 }
 
-iec104_status iec104_client_send_asdu(iec104_client* client, const uint8_t* asdu, size_t length) {
+iec104_status iec104_client_send_asdu(iec104_client* client, const uint8_t* asdu,
+                                      size_t length) noexcept {
     if (client == nullptr || asdu == nullptr || length == 0U || length > codec::kMaxAsduLength) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -840,7 +843,7 @@ iec104_status iec104_client_send_asdu(iec104_client* client, const uint8_t* asdu
 }
 
 iec104_status iec104_client_send_command(iec104_client* client, uint16_t common_address,
-                                         const iec104_object* command) {
+                                         const iec104_object* command) noexcept {
     if (client == nullptr || command == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -848,7 +851,7 @@ iec104_status iec104_client_send_command(iec104_client* client, uint16_t common_
 }
 
 iec104_status iec104_client_select_execute(iec104_client* client, uint16_t common_address,
-                                           const iec104_object* command) {
+                                           const iec104_object* command) noexcept {
     if (client == nullptr || command == nullptr || !session::is_command_type(command->type) ||
         command->type == 51U || command->type == 64U) {
         return IEC104_ERR_INVALID_ARGUMENT;
@@ -858,7 +861,7 @@ iec104_status iec104_client_select_execute(iec104_client* client, uint16_t commo
     return client->send_tracked(common_address, select, true);
 }
 
-void iec104_client_options_init(iec104_client_options* options) {
+void iec104_client_options_init(iec104_client_options* options) noexcept {
     if (options != nullptr) {
         const session::CommandTimeouts defaults{};
         options->confirmation_timeout_ms = defaults.confirmation_ms;
@@ -868,7 +871,7 @@ void iec104_client_options_init(iec104_client_options* options) {
 }
 
 iec104_status iec104_client_set_options(iec104_client* client,
-                                        const iec104_client_options* options) {
+                                        const iec104_client_options* options) noexcept {
     if (client == nullptr || options == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -878,7 +881,8 @@ iec104_status iec104_client_set_options(iec104_client* client,
     return IEC104_OK;
 }
 
-iec104_status iec104_client_read(iec104_client* client, uint16_t common_address, uint32_t ioa) {
+iec104_status iec104_client_read(iec104_client* client, uint16_t common_address,
+                                 uint32_t ioa) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -889,7 +893,7 @@ iec104_status iec104_client_read(iec104_client* client, uint16_t common_address,
 }
 
 iec104_status iec104_client_interrogation(iec104_client* client, uint16_t common_address,
-                                          uint8_t qoi) {
+                                          uint8_t qoi) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -899,7 +903,7 @@ iec104_status iec104_client_interrogation(iec104_client* client, uint16_t common
 }
 
 iec104_status iec104_client_counter_interrogation(iec104_client* client, uint16_t common_address,
-                                                  uint8_t rqt, uint8_t frz) {
+                                                  uint8_t rqt, uint8_t frz) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -909,7 +913,7 @@ iec104_status iec104_client_counter_interrogation(iec104_client* client, uint16_
 }
 
 iec104_status iec104_client_clock_sync(iec104_client* client, uint16_t common_address,
-                                       const iec104_time* time) {
+                                       const iec104_time* time) noexcept {
     if (client == nullptr || time == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -921,7 +925,7 @@ iec104_status iec104_client_clock_sync(iec104_client* client, uint16_t common_ad
     return client->send_object(common_address, IEC104_COT_ACTIVATION, o, 103);
 }
 
-iec104_link_state iec104_client_state(const iec104_client* client) {
+iec104_link_state iec104_client_state(const iec104_client* client) noexcept {
     if (client != nullptr && client->multi()) {
         return client->logical_state();
     }
@@ -935,7 +939,7 @@ iec104_link_state iec104_client_state(const iec104_client* client) {
     return link.connecting() ? IEC104_LINK_CONNECTING : api::to_c(link.state());
 }
 
-void iec104_client_close(iec104_client* client) {
+void iec104_client_close(iec104_client* client) noexcept {
     if (client == nullptr) {
         return;
     }
@@ -961,7 +965,7 @@ void iec104_client_close(iec104_client* client) {
 }
 
 void iec104_client_set_log(iec104_client* client, iec104_log_level max_level, iec104_log_fn fn,
-                           void* user) {
+                           void* user) noexcept {
     if (client == nullptr) {
         return;
     }
@@ -969,7 +973,8 @@ void iec104_client_set_log(iec104_client* client, iec104_log_level max_level, ie
     api::log_config_warnings(client->config, client->logger());
 }
 
-iec104_status iec104_client_get_stats(const iec104_client* client, iec104_link_stats* out) {
+iec104_status iec104_client_get_stats(const iec104_client* client,
+                                      iec104_link_stats* out) noexcept {
     if (client == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -989,7 +994,8 @@ iec104_status iec104_client_get_stats(const iec104_client* client, iec104_link_s
     return IEC104_OK;
 }
 
-iec104_status iec104_client_set_tls(iec104_client* client, const iec104_tls_config* config) {
+iec104_status iec104_client_set_tls(iec104_client* client,
+                                    const iec104_tls_config* config) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -1002,7 +1008,8 @@ iec104_status iec104_client_set_tls(iec104_client* client, const iec104_tls_conf
     return st;
 }
 
-iec104_status iec104_client_get_tls_info(const iec104_client* client, iec104_tls_info* out) {
+iec104_status iec104_client_get_tls_info(const iec104_client* client,
+                                         iec104_tls_info* out) noexcept {
     if (client == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -1010,7 +1017,7 @@ iec104_status iec104_client_get_tls_info(const iec104_client* client, iec104_tls
     return l != nullptr && api::copy_tls_info(*l, *out) ? IEC104_OK : IEC104_ERR_WRONG_STATE;
 }
 
-void iec104_path_options_init(iec104_path_options* options) {
+void iec104_path_options_init(iec104_path_options* options) noexcept {
     if (options == nullptr) {
         return;
     }
@@ -1025,7 +1032,8 @@ void iec104_path_options_init(iec104_path_options* options) {
 }
 
 iec104_status iec104_client_connect_paths(iec104_client* client, const iec104_path_config* paths,
-                                          size_t count, const iec104_path_options* options) {
+                                          size_t count,
+                                          const iec104_path_options* options) noexcept {
     if (client == nullptr || paths == nullptr || count == 0U || count > IEC104_MAX_PATHS) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -1084,7 +1092,7 @@ iec104_status iec104_client_connect_paths(iec104_client* client, const iec104_pa
     return IEC104_OK;
 }
 
-uint32_t iec104_client_leading_path(const iec104_client* client) {
+uint32_t iec104_client_leading_path(const iec104_client* client) noexcept {
     if (client == nullptr || !client->multi()) {
         return 0U;
     }
@@ -1093,7 +1101,7 @@ uint32_t iec104_client_leading_path(const iec104_client* client) {
 }
 
 iec104_status iec104_client_get_path_info(const iec104_client* client, uint32_t path,
-                                          iec104_path_info* out) {
+                                          iec104_path_info* out) noexcept {
     if (client == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -1127,7 +1135,8 @@ iec104_status iec104_client_get_path_info(const iec104_client* client, uint32_t 
     return IEC104_OK;
 }
 
-void iec104_client_set_path_callback(iec104_client* client, iec104_path_fn fn, void* user) {
+void iec104_client_set_path_callback(iec104_client* client, iec104_path_fn fn,
+                                     void* user) noexcept {
     if (client != nullptr) {
         client->path_fn = fn;
         client->path_user = user;
@@ -1135,7 +1144,7 @@ void iec104_client_set_path_callback(iec104_client* client, iec104_path_fn fn, v
 }
 
 iec104_status iec104_client_disturb_path(iec104_client* client, uint32_t path,
-                                         iec104_path_fault fault) {
+                                         iec104_path_fault fault) noexcept {
     if (client == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -1174,7 +1183,7 @@ iec104_status iec104_client_disturb_path(iec104_client* client, uint32_t path,
     return IEC104_ERR_INVALID_ARGUMENT;
 }
 
-void iec104_client_destroy(iec104_client* client) {
+void iec104_client_destroy(iec104_client* client) noexcept {
     delete client; // NOLINT(cppcoreguidelines-owning-memory): ends the ownership of the C caller
 }
 

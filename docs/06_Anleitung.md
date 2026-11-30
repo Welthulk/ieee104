@@ -401,4 +401,6 @@ if (cfg.use_tls) iec104_client_set_tls(client, &cfg.tls);
 | Höchstens 16 Verbindungen je Station, änderbar mit `iec104_server_set_max_connections()` | Schutz vor zu vielen Verbindungen; weitere werden angenommen und sofort geschlossen |
 | Je Verbindung und Station läuft eine Generalabfrage bzw. Zählerabfrage zugleich; die Antwort-Warteschlange ist begrenzt | Speicher bleibt begrenzt, auch bei einer Gegenstelle, die nicht quittiert (E14) |
 | Liest die Gegenstelle ihre Antworten nicht ab, liest die Library von ihr nicht weiter (Gegendruck) | kein unbegrenzter Puffer; ein Überlauf schließt mit `IEC104_CLOSE_OVERFLOW` |
+| Speicher: alle Puffer und Warteschlangen der Library sind begrenzt; Größen der Aufrufer werden vor dem Anlegen geprüft (z. B. höchstens `IEC104_MAX_SEND_OBJECTS` Objekte je `iec104_server_send()`) | der Speicherbedarf hängt nicht vom Verhalten der Gegenstelle ab |
+| Reicht der Speicher des Prozesses trotzdem nicht, endet der Prozess (`std::terminate`); alle Funktionen sind für C++ `noexcept` | die Library ist ohne C++-Ausnahmen gebaut; eine Ausnahme ohne Aufräumen in die Anwendung wäre schlimmer |
 | TLS: `peer_name` oder `peer_fingerprint` setzen, wenn die CA auch andere Stationen ausstellt | sonst wird jedes gültige Zertifikat der CA angenommen |

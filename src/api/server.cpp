@@ -515,7 +515,8 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
 extern "C" {
 
 iec104_status iec104_server_create(const iec104_link_config* config,
-                                   const iec104_callbacks* callbacks, iec104_server** out) {
+                                   const iec104_callbacks* callbacks,
+                                   iec104_server** out) noexcept {
     if (out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -539,7 +540,8 @@ iec104_status iec104_server_create(const iec104_link_config* config,
     return *out != nullptr ? IEC104_OK : IEC104_ERR_INTERNAL;
 }
 
-iec104_status iec104_server_listen(iec104_server* server, const char* address, uint16_t port) {
+iec104_status iec104_server_listen(iec104_server* server, const char* address,
+                                   uint16_t port) noexcept {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -549,12 +551,12 @@ iec104_status iec104_server_listen(iec104_server* server, const char* address, u
     return transport::listen_tcp(address, port, server->listener);
 }
 
-uint16_t iec104_server_port(const iec104_server* server) {
+uint16_t iec104_server_port(const iec104_server* server) noexcept {
     return (server != nullptr && server->listener.valid()) ? transport::local_port(server->listener)
                                                            : 0U;
 }
 
-iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t max) {
+iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t max) noexcept {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -565,7 +567,7 @@ iec104_status iec104_server_set_max_connections(iec104_server* server, uint32_t 
     return IEC104_OK;
 }
 
-iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) {
+iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) noexcept {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -589,7 +591,7 @@ iec104_status iec104_server_poll(iec104_server* server, int timeout_ms) {
 }
 
 iec104_status iec104_server_send_asdu(iec104_server* server, uint32_t connection,
-                                      const uint8_t* asdu, size_t length) {
+                                      const uint8_t* asdu, size_t length) noexcept {
     if (server == nullptr || asdu == nullptr || length == 0U || length > codec::kMaxAsduLength) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -618,11 +620,11 @@ iec104_status iec104_server_send_asdu(iec104_server* server, uint32_t connection
     return sent ? IEC104_OK : IEC104_ERR_WRONG_STATE;
 }
 
-size_t iec104_server_connection_count(const iec104_server* server) {
+size_t iec104_server_connection_count(const iec104_server* server) noexcept {
     return server != nullptr ? server->links.size() : 0U;
 }
 
-void iec104_server_options_init(iec104_server_options* options) {
+void iec104_server_options_init(iec104_server_options* options) noexcept {
     if (options != nullptr) {
         options->send_end_of_init = 1;
         options->command_termination = 1;
@@ -635,7 +637,7 @@ void iec104_server_options_init(iec104_server_options* options) {
 }
 
 iec104_status iec104_server_set_options(iec104_server* server,
-                                        const iec104_server_options* options) {
+                                        const iec104_server_options* options) noexcept {
     if (server == nullptr || options == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -656,7 +658,7 @@ iec104_status iec104_server_set_options(iec104_server* server,
     return IEC104_OK;
 }
 
-void iec104_group_config_init(iec104_group_config* config) {
+void iec104_group_config_init(iec104_group_config* config) noexcept {
     if (config != nullptr) {
         *config = iec104_group_config{};
         config->buffer_size = static_cast<uint32_t>(session::GroupConfig{}.capacity);
@@ -665,7 +667,7 @@ void iec104_group_config_init(iec104_group_config* config) {
 }
 
 iec104_status iec104_server_add_group(iec104_server* server, const iec104_group_config* config,
-                                      uint32_t* group) {
+                                      uint32_t* group) noexcept {
     if (server == nullptr || config == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -699,7 +701,7 @@ iec104_status iec104_server_add_group(iec104_server* server, const iec104_group_
 }
 
 iec104_status iec104_server_get_group_stats(const iec104_server* server, uint32_t group,
-                                            iec104_group_stats* out) {
+                                            iec104_group_stats* out) noexcept {
     if (server == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -721,7 +723,7 @@ iec104_status iec104_server_get_group_stats(const iec104_server* server, uint32_
     return IEC104_OK;
 }
 
-uint32_t iec104_server_connection_group(const iec104_server* server, uint32_t connection) {
+uint32_t iec104_server_connection_group(const iec104_server* server, uint32_t connection) noexcept {
     if (server == nullptr) {
         return 0;
     }
@@ -731,7 +733,7 @@ uint32_t iec104_server_connection_group(const iec104_server* server, uint32_t co
 
 iec104_status iec104_server_add_command(iec104_server* server, uint16_t common_address,
                                         uint32_t ioa, uint8_t type, iec104_command_model model,
-                                        uint32_t select_timeout_ms) {
+                                        uint32_t select_timeout_ms) noexcept {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -744,7 +746,7 @@ iec104_status iec104_server_add_command(iec104_server* server, uint16_t common_a
 }
 
 iec104_status iec104_server_add_point(iec104_server* server, uint16_t common_address,
-                                      const iec104_object* point, uint16_t groups) {
+                                      const iec104_object* point, uint16_t groups) noexcept {
     if (server == nullptr || point == nullptr ||
         session::ProcessImage::base_type(point->type) == 0U) {
         return IEC104_ERR_INVALID_ARGUMENT;
@@ -762,7 +764,7 @@ iec104_status iec104_server_add_point(iec104_server* server, uint16_t common_add
 }
 
 iec104_status iec104_server_update(iec104_server* server, uint16_t common_address,
-                                   const iec104_object* object) {
+                                   const iec104_object* object) noexcept {
     if (server == nullptr || object == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -798,9 +800,12 @@ iec104_status iec104_server_update(iec104_server* server, uint16_t common_addres
 
 iec104_status iec104_server_send(iec104_server* server, uint32_t connection,
                                  uint16_t common_address, uint8_t cause,
-                                 const iec104_object* objects, size_t count) {
+                                 const iec104_object* objects, size_t count) noexcept {
     if (server == nullptr || objects == nullptr || count == 0U) {
         return IEC104_ERR_INVALID_ARGUMENT;
+    }
+    if (count > IEC104_MAX_SEND_OBJECTS) {
+        return IEC104_ERR_OUT_OF_RANGE; // checked before allocating for it
     }
     std::vector<codec::InformationObject> list(count);
     for (std::size_t i = 0; i < count; ++i) {
@@ -840,7 +845,7 @@ iec104_status iec104_server_send(iec104_server* server, uint32_t connection,
 }
 
 void iec104_server_set_log(iec104_server* server, iec104_log_level max_level, iec104_log_fn fn,
-                           void* user) {
+                           void* user) noexcept {
     if (server == nullptr) {
         return;
     }
@@ -849,7 +854,7 @@ void iec104_server_set_log(iec104_server* server, iec104_log_level max_level, ie
 }
 
 iec104_status iec104_server_get_stats(const iec104_server* server, uint32_t connection,
-                                      iec104_link_stats* out) {
+                                      iec104_link_stats* out) noexcept {
     if (server == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -875,7 +880,8 @@ iec104_status iec104_server_get_stats(const iec104_server* server, uint32_t conn
     return IEC104_ERR_WRONG_STATE;
 }
 
-iec104_status iec104_server_set_tls(iec104_server* server, const iec104_tls_config* config) {
+iec104_status iec104_server_set_tls(iec104_server* server,
+                                    const iec104_tls_config* config) noexcept {
     if (server == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -883,7 +889,7 @@ iec104_status iec104_server_set_tls(iec104_server* server, const iec104_tls_conf
 }
 
 iec104_status iec104_server_get_tls_info(const iec104_server* server, uint32_t connection,
-                                         iec104_tls_info* out) {
+                                         iec104_tls_info* out) noexcept {
     if (server == nullptr || out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -895,7 +901,7 @@ iec104_status iec104_server_get_tls_info(const iec104_server* server, uint32_t c
     return IEC104_ERR_WRONG_STATE;
 }
 
-void iec104_server_destroy(iec104_server* server) {
+void iec104_server_destroy(iec104_server* server) noexcept {
     // Ends the ownership of the C caller; sockets close in their destructors.
     delete server; // NOLINT(cppcoreguidelines-owning-memory)
 }

@@ -529,7 +529,7 @@ iec104_asdu_info to_info(const codec::AsduHeader& h) noexcept {
 
 extern "C" {
 
-iec104_status iec104_time_from_unix_ms(int64_t unix_ms, iec104_time* out) {
+iec104_status iec104_time_from_unix_ms(int64_t unix_ms, iec104_time* out) noexcept {
     if (out == nullptr) {
         return IEC104_ERR_INVALID_ARGUMENT;
     }
@@ -544,7 +544,7 @@ iec104_status iec104_time_from_unix_ms(int64_t unix_ms, iec104_time* out) {
 
 iec104_status iec104_decode_asdu(const iec104_link_config* config, const uint8_t* asdu,
                                  size_t length, iec104_asdu_info* info, iec104_object* objects,
-                                 size_t capacity, size_t* count) {
+                                 size_t capacity, size_t* count) noexcept {
     if (asdu == nullptr || info == nullptr || count == nullptr ||
         (objects == nullptr && capacity > 0U)) {
         return IEC104_ERR_INVALID_ARGUMENT;
@@ -580,7 +580,7 @@ iec104_status iec104_decode_asdu(const iec104_link_config* config, const uint8_t
     return IEC104_OK;
 }
 
-int64_t iec104_time_to_unix_ms(const iec104_time* time) {
+int64_t iec104_time_to_unix_ms(const iec104_time* time) noexcept {
     if (time == nullptr || time->year < 2000U) {
         return 0;
     }

@@ -397,7 +397,7 @@ iec104_status apply(const std::string& key, const std::string& value, const std:
 
 extern "C" {
 
-void iec104_config_init(iec104_config* config) {
+void iec104_config_init(iec104_config* config) noexcept {
     if (config == nullptr) {
         return;
     }
@@ -410,7 +410,8 @@ void iec104_config_init(iec104_config* config) {
     config->port = IEC104_DEFAULT_PORT;
 }
 
-iec104_status iec104_config_load(const char* path, iec104_config* config, int* error_line) {
+iec104_status iec104_config_load(const char* path, iec104_config* config,
+                                 int* error_line) noexcept {
     if (error_line != nullptr) {
         *error_line = 0;
     }

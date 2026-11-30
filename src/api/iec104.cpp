@@ -28,11 +28,11 @@
 
 extern "C" {
 
-const char* iec104_version_string(void) {
+const char* iec104_version_string(void) noexcept {
     return IEC104_VERSION_STRING;
 }
 
-const char* iec104_status_string(iec104_status status) {
+const char* iec104_status_string(iec104_status status) noexcept {
     // A switch without 'default' lets the compiler warn when a new status code
     // is added to the enum but not to this table.
     switch (status) {
@@ -66,7 +66,7 @@ const char* iec104_status_string(iec104_status status) {
     return "unknown status";
 }
 
-void iec104_link_config_init(iec104_link_config* config) {
+void iec104_link_config_init(iec104_link_config* config) noexcept {
     if (config == nullptr) {
         return;
     }
@@ -86,7 +86,7 @@ void iec104_link_config_init(iec104_link_config* config) {
     config->originator = 0;
 }
 
-const char* iec104_link_state_string(iec104_link_state state) {
+const char* iec104_link_state_string(iec104_link_state state) noexcept {
     switch (state) {
     case IEC104_LINK_CONNECTING:
         return "connecting";
@@ -104,7 +104,7 @@ const char* iec104_link_state_string(iec104_link_state state) {
     return "unknown state";
 }
 
-const char* iec104_log_level_string(iec104_log_level level) {
+const char* iec104_log_level_string(iec104_log_level level) noexcept {
     switch (level) {
     case IEC104_LOG_ERROR:
         return "error";
@@ -120,12 +120,12 @@ const char* iec104_log_level_string(iec104_log_level level) {
     return "unknown level";
 }
 
-const char* iec104_type_name(uint8_t type) {
+const char* iec104_type_name(uint8_t type) noexcept {
     const iec104::codec::TypeInfo* info = iec104::codec::find_type(type);
     return info != nullptr ? info->name : "unknown type";
 }
 
-const char* iec104_command_result_string(iec104_command_result result) {
+const char* iec104_command_result_string(iec104_command_result result) noexcept {
     switch (result) {
     case IEC104_COMMAND_CONFIRMED:
         return "confirmed";
@@ -145,7 +145,7 @@ const char* iec104_command_result_string(iec104_command_result result) {
     return "unknown result";
 }
 
-const char* iec104_close_reason_string(iec104_close_reason reason) {
+const char* iec104_close_reason_string(iec104_close_reason reason) noexcept {
     switch (reason) {
     case IEC104_CLOSE_NONE:
         return "none";
@@ -177,7 +177,7 @@ const char* iec104_close_reason_string(iec104_close_reason reason) {
     return "unknown reason";
 }
 
-const char* iec104_security_event_string(iec104_security_event event) {
+const char* iec104_security_event_string(iec104_security_event event) noexcept {
     switch (event) {
     case IEC104_SECURITY_TLS_ESTABLISHED:
         return "TLS established";
@@ -193,7 +193,7 @@ const char* iec104_security_event_string(iec104_security_event event) {
     return "unknown event";
 }
 
-void iec104_tls_config_init(iec104_tls_config* config) {
+void iec104_tls_config_init(iec104_tls_config* config) noexcept {
     if (config == nullptr) {
         return;
     }
@@ -209,7 +209,7 @@ void iec104_tls_config_init(iec104_tls_config* config) {
     config->session_lifetime_s = defaults.session_lifetime_s;
 }
 
-int iec104_tls_available(void) {
+int iec104_tls_available(void) noexcept {
     return iec104::transport::tls_available() ? 1 : 0;
 }
 
