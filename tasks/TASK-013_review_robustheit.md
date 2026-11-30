@@ -1,0 +1,65 @@
+# TASK-013: Befunde des externen Reviews (Robustheit, Protokoll, Wartbarkeit)
+
+Status: in Arbeit, Start 30.11.2026 · Quelle: `intern/06_Review_2026-11-30.md` (Review gegen 0.2.0) · Module: `src/session`, `src/apci`, `src/transport`, `src/api`, `include`, `fuzz`, Build · Zielversion 1.1.0 (nur Ergänzungen der API, SONAME bleibt `.so.1`)
+
+## 1. Ziel
+
+Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler vorher zeigt. Eine Station (Server) soll einem fehlerhaften oder feindlichen Gegenüber standhalten, ohne Speicher oder CPU unbegrenzt zu verbrauchen. Die Leitstelle (Client) darf eine Verbindung nicht wegen eines Telegramm-Schwalls verlieren.
+
+## 2. Bewertung gegen 1.0.3
+
+| # | Befund | Stand 1.0.3 | Fundstelle |
+| --- | --- | --- | --- |
+| R1 | Antwort-Warteschlange ohne Grenze | trifft zu | `server_session.cpp` `push_job()`, `push_ready()`; Grenze nur in `enqueue()` |
+| R2 | Speichermangel beendet den Prozess | trifft zu | `-fno-exceptions` + STL; `iec104_server_send()` legt `vector(count)` an |
+| R3 | kein Verbindungslimit; Dauerschleife bei EMFILE | Limit und EMFILE offen; Adressfilter vorhanden (Redundanzgruppen) | `server.cpp` `accept_pending()` |
+| R4 | Befehl mit mehreren Objekten: nur das erste ausgeführt, alle bestätigt | trifft zu | `server_session.cpp:180` `objects[0]` |
+| R5 | ungültiger Punkt verschluckt gültige in der Generalabfrage | trifft zu | `values.cpp` (Folgenummer 0..31 ungeprüft), `pump_job()` überspringt den ersten Punkt |
+| R6 | Schwall schließt Verbindung als „socket error“ | trifft zu, auch beim Client | `link.cpp` `read_input()`, `link_common.cpp` `OutputOverflow` → `SOCKET_ERROR` |
+| R7 | `server_send()` teilweise gesendet, Wiederholung doppelt | trifft zu | `server.cpp` `iec104_server_send()` |
+| R8 | `server_update()` ändert Abbild vor dem Kodieren | trifft zu | `server.cpp` `iec104_server_update()` |
+| R9 | Zeiten und Float-Bereich ungeprüft | trifft zu | `values.cpp` `iec104_time_to_unix_ms()`, Typ 13 |
+| R10 | Höchstverzögerung lässt Zukunft durch | trifft zu, als N6 markiert | `server_session.cpp` `is_late()` |
+| R11 | STARTDT act in StopPending bestätigt ohne Zustandswechsel | trifft zu | `connection.cpp` StartDtAct |
+| R12 | `poll()` aus Callback | trifft zu, kein Schutz | `server.cpp`, `client.cpp` |
+| R13 | `client_connect()` blockiert auf DNS | teils (Wege lösen einmal auf) | `tcp.cpp` |
+| R14 | kein TLS | erledigt seit 0.4 | – |
+| W1 | Typnummern an fünf Stellen | trifft zu | `values.cpp`, `command_table.cpp`, `server_session.cpp`, `command_tracker.cpp`, `process_image.cpp` |
+| W2 | `strtod` folgt der Locale | trifft zu | `config.cpp` |
+| W3 | Session-Fuzzer ohne Zustand | trifft zu | `fuzz/fuzz_session.cpp` |
+| W4 | keine Härtungs-Flags | trifft zu | `CMakeLists.txt` |
+| W5 | `iec104_client_destroy` hinter dem Konfig-Abschnitt | trifft zu | `iec104.h` |
+| W6 | `noexcept` auf allozierenden Funktionen | trifft zu | `poll_links`, `accept_pending`, `Connection::init` |
+
+## 3. Festlegungen (Vorschlag, in `docs/05` als E13 ff.)
+
+| Nr | Frage | Festlegung |
+| --- | --- | --- |
+| F1 | Befehls-ASDU mit mehr als einem Objekt oder SQ = 1 | negative Bestätigung (Spiegel mit P/N = 1, Ursache 7), `on_command` wird nicht gerufen (E13) |
+| F2 | Ausgabepuffer der Zustandsmaschine voll | Leseschleife mit Budget und Leeren der Ausgabe je Runde; tritt es doch auf, eigener Grund `IEC104_CLOSE_OVERFLOW` (neuer Enum-Wert, ergänzend) |
+| F3 | zweite Generalabfrage derselben Station, während die erste noch läuft | negative Bestätigung; je Verbindung und Station läuft höchstens eine (E14). Ebenso Zählerabfrage |
+| F4 | Grenze der Antwort-Warteschlange | Anfragen, die nicht mehr passen, werden negativ beantwortet statt gepuffert; Antworten werden aus dem Abbild erzeugt, ohne Kopie je Anfrage, wo möglich |
+| F5 | Verbindungslimit | neue Funktion `iec104_server_set_max_connections()` (Struktur `iec104_server_options` bleibt unverändert, ABI); Default 16; darüber wird angenommen und sofort geschlossen, mit Log |
+| F6 | EMFILE/ENFILE beim Annehmen | Listener 1 s aus dem Poll nehmen, Warnung im Log |
+| F7 | Speichermangel | Größen der Aufrufer prüfen (`count` ≤ Grenze, sonst `IEC104_ERR_OUT_OF_RANGE`), alle Puffer begrenzt; verbleibender Speichermangel beendet den Prozess wie bisher, im Header dokumentiert; `noexcept` nur, wo nichts alloziert |
+| F8 | Zeitmarke in der Zukunft | liegt die Zeitmarke mehr als `max_command_delay` in der Zukunft, wird der Befehl verworfen wie ein zu alter (Uhren beider Seiten weichen ab; symmetrische Toleranz). N6 bleibt für die Normlage offen |
+
+## 4. Umsetzung (Reihenfolge)
+
+| Schritt | Inhalt | Test |
+| --- | --- | --- |
+| 1 | R4, R5, R6 | Befehl mit 2 Objekten negativ; GA mit ungültigem Punkt liefert alle gültigen; `add_point` lehnt Folgenummer > 31 ab; 3000 TESTFR in einem Schreibvorgang halten die Verbindung |
+| 2 | R1, R3 (F3–F6) | 10 000 Generalabfragen ohne Quittung: Speicher bleibt begrenzt; 20 Verbindungen bei Limit 16; EMFILE simuliert (RLIMIT_NOFILE im Testprozess) ohne Dauerschleife |
+| 3 | R2, W6 (F7) | `server_send()` mit `count` zu groß: Status statt Abbruch |
+| 4 | R7–R13, W2, W4, W5 | je ein Test; Locale-Test mit `de_DE.UTF-8`, falls vorhanden |
+| 5 | W3: Fuzzer mit Zustand über die C-API (Server, mehrere ASDUs, Quittungen) | 10 min ohne Befund; findet R1/R4/R5 auf dem alten Stand |
+| 6 | W1: Typnummern aus der Typtabelle | bestehende Tests |
+| 7 | Doku (docs/05 E13 ff., docs/06 Grenzen), CHANGELOG, Lieferung 1.1.0 | debug, asan, clang, Fuzz 10 min je Fuzzer |
+
+## 5. Definition of Done
+
+- [ ] Jeder Befund R1–R13, W1–W6 behoben oder mit Begründung bewusst offen (Tabelle hier ergänzen).
+- [ ] Jeder Fix hat einen Test, der auf 1.0.3 fehlschlägt.
+- [ ] `debug`, `asan` grün, `clang` ohne Befund, Fuzzer je 10 min ohne Befund.
+- [ ] Unabhängige Prüfung der Änderungen.
+- [ ] Lieferung 1.1.0.
