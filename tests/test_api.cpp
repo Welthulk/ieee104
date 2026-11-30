@@ -37,3 +37,26 @@ TEST(Api, StatusStringNeverNull) {
     EXPECT_STREQ(iec104_status_string(IEC104_ERR_WRONG_STATE), "not allowed in this state");
     EXPECT_STREQ(iec104_status_string(static_cast<iec104_status>(-50)), "unknown status");
 }
+
+// Rule: add_point and update accept only what the station can send with its
+// profile; a rejected update leaves the stored value unchanged.
+TEST(Api, PointsMustBeEncodable) {
+    iec104_server* s = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &s), IEC104_OK);
+    iec104_object c{};
+    c.type = 15;
+    c.ioa = 10;
+    c.value = 1;
+    c.qualifier = 40; // sequence number 0..31
+    EXPECT_EQ(iec104_server_add_point(s, 1, &c, 1), IEC104_ERR_OUT_OF_RANGE);
+    c.qualifier = 3;
+    ASSERT_EQ(iec104_server_add_point(s, 1, &c, 1), IEC104_OK);
+    c.qualifier = 40;
+    c.value = 99;
+    EXPECT_EQ(iec104_server_update(s, 1, &c), IEC104_ERR_OUT_OF_RANGE);
+    iec104_object big{};
+    big.type = 1;
+    big.ioa = 16777216; // more than the 3-octet IOA
+    EXPECT_NE(iec104_server_add_point(s, 1, &big, 1), IEC104_OK);
+    iec104_server_destroy(s);
+}

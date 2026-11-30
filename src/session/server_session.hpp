@@ -117,6 +117,9 @@ class SessionObserver {
     /** @brief A time-tagged command was discarded (maximum command delay). */
     virtual void discarded_command(const codec::AsduHeader& header,
                                    const codec::InformationObject& object) = 0;
+    /** @brief A point of an interrogation answer could not be encoded and was left out. */
+    virtual void skipped_point(const codec::AsduHeader& header,
+                               const codec::InformationObject& object) = 0;
 };
 
 /** @brief Counters of one session. */
@@ -208,6 +211,10 @@ class ServerSession {
                                      const StationContext& station) const;
     void answer(const std::uint8_t* asdu, std::size_t length, std::uint8_t cause, bool negative);
     void push_ready(std::vector<std::uint8_t> asdu);
+    // false if the request is not processed further: no object, or (answered
+    // negatively) more than one object or SQ = 1 in control direction.
+    bool single_object(const codec::AsduHeader& header, const codec::DecodedAsdu& d,
+                       const std::uint8_t* asdu, std::size_t length);
     void push_encoded(const codec::AsduHeader& header, const codec::InformationObject& object);
     void push_job(const codec::AsduHeader& header, std::vector<Point> points);
     std::vector<std::uint8_t> mirror(const std::uint8_t* asdu, std::size_t length,

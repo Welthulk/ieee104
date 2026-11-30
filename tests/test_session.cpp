@@ -617,3 +617,69 @@ TEST(ServerSession, BroadcastWithoutPoints) {
     EXPECT_EQ(a[0].header.common_address, 65535U);
     EXPECT_EQ(a[1].header.cause, 10U);
 }
+
+// Rule (E13): a command ASDU with more than one object is answered negatively
+// as a whole; the application is not asked for any of them (before, only the
+// first object was executed while both were confirmed).
+TEST(ServerSession, CommandWithSeveralObjectsRejected) {
+    codec::InformationObject a{};
+    a.ioa = 100;
+    a.sco.on = true;
+    codec::InformationObject b = a;
+    b.ioa = 200;
+    const std::array<codec::InformationObject, 2> two{a, b};
+    codec::AsduHeader h{};
+    h.type_id = 45;
+    h.cause = 6;
+    h.common_address = 1;
+    std::array<std::uint8_t, codec::kMaxAsduLength> buf{};
+    std::size_t n = 0;
+    ASSERT_EQ(codec::encode_asdu(h, two.data(), two.size(), codec::kIec104Profile, buf.data(),
+                                 buf.size(), n),
+              IEC104_OK);
+    Fixture f;
+    const auto answers = f.run({buf.begin(), buf.begin() + static_cast<long>(n)});
+    ASSERT_EQ(answers.size(), 1U);
+    EXPECT_EQ(answers[0].header.cause, 7U);
+    EXPECT_TRUE(answers[0].header.negative);
+    EXPECT_TRUE(f.handler.commands.empty());
+
+    // The same for a general interrogation with two objects.
+    Fixture g;
+    const std::array<codec::InformationObject, 2> gi{qoi(20), qoi(20)};
+    h.type_id = 100;
+    ASSERT_EQ(codec::encode_asdu(h, gi.data(), gi.size(), codec::kIec104Profile, buf.data(),
+                                 buf.size(), n),
+              IEC104_OK);
+    const auto gi_answers = g.run({buf.begin(), buf.begin() + static_cast<long>(n)});
+    ASSERT_EQ(gi_answers.size(), 1U);
+    EXPECT_TRUE(gi_answers[0].header.negative);
+}
+
+// Rule: a point that cannot be encoded is left out of an interrogation answer
+// on its own; the valid points of the same run still go out (before, the first
+// point of the run was dropped and the run retried, so a bad last point hid all).
+TEST(ServerSession, UnencodablePointDoesNotHideOthers) {
+    Fixture f;
+    f.image = ProcessImage{};
+    for (std::uint32_t i = 0; i < 5; ++i) {
+        codec::InformationObject c{};
+        c.ioa = 10 + i;
+        c.bcr.counter = static_cast<std::int32_t>(i);
+        c.bcr.sequence = i == 4U ? 40U : 1U; // sequence number 0..31: the last one is invalid
+        ASSERT_EQ(f.image.set(1, 15, c, 0x0001U), IEC104_OK);
+    }
+    codec::InformationObject read{};
+    read.qcc = codec::Qcc{5, 0};
+    const auto a = f.run(request(101, 6, 1, read));
+    std::vector<std::uint32_t> ioas;
+    for (const Answer& x : a) {
+        if (x.header.cause == 37U) {
+            for (const auto& o : x.objects) {
+                ioas.push_back(o.ioa);
+            }
+        }
+    }
+    EXPECT_EQ(ioas, (std::vector<std::uint32_t>{10, 11, 12, 13}));
+    EXPECT_EQ(a.back().header.cause, 10U); // termination still follows
+}

@@ -214,6 +214,18 @@ class Connection {
      */
     std::size_t take_output(std::uint8_t* out, std::size_t size) noexcept;
 
+    /**
+     * @brief Received octets that can be passed to receive() now without
+     *        overflowing the output buffer.
+     *
+     * The answers of the protocol layer (S-frames, TESTFR con, STARTDT con,
+     * STOPDT con) are never longer than the frames that cause them, so the
+     * free room of the output buffer, minus the reserve for control frames,
+     * bounds what may be read. The caller reads less, or nothing, while the
+     * peer does not take its answers (back-pressure instead of overflow).
+     */
+    [[nodiscard]] std::size_t input_room() const noexcept;
+
     /** @brief Fetches the oldest event. @return false if there is none. */
     bool next_event(Event& out) noexcept;
 

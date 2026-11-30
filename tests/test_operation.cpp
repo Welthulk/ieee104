@@ -11,6 +11,7 @@
 #include "iec104/iec104.h"
 
 #include <arpa/inet.h>
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <functional>
@@ -435,4 +436,57 @@ TEST(ServerOptions, RangeCheckedBeforeApplying) {
     EXPECT_EQ(r.objects[0].second.qualifier, 5U); // COI of the last accepted call
     iec104_client_destroy(c);
     iec104_server_destroy(s);
+}
+
+// Rule: a burst of frames in one write keeps the connection: the answers go
+// out while reading, not only after the socket is empty. Before, 3000 TESTFR
+// act in one write filled the 4 KiB output buffer of the state machine and the
+// link was closed as "socket error" (review finding R6).
+TEST(Operation, BurstOfFramesKeepsConnection) {
+    iec104_server* server = nullptr;
+    ASSERT_EQ(iec104_server_create(nullptr, nullptr, &server), IEC104_OK);
+    Log log;
+    iec104_server_set_log(server, IEC104_LOG_INFO, Log::fn, &log);
+    ASSERT_EQ(iec104_server_listen(server, "127.0.0.1", 0), IEC104_OK);
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    ASSERT_GE(fd, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(iec104_server_port(server));
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    ASSERT_EQ(::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof addr), 0);
+    for (int i = 0; i < 50 && iec104_server_connection_count(server) == 0U; ++i) {
+        (void)iec104_server_poll(server, 1);
+    }
+    constexpr std::size_t kFrames = 3000;
+    std::vector<unsigned char> burst;
+    for (std::size_t i = 0; i < kFrames; ++i) {
+        burst.insert(burst.end(), {0x68, 0x04, 0x43, 0x00, 0x00, 0x00}); // TESTFR act
+    }
+    ASSERT_EQ(::send(fd, burst.data(), burst.size(), 0), static_cast<ssize_t>(burst.size()));
+    std::vector<unsigned char> got;
+    std::array<unsigned char, 4096> buf{};
+    for (int i = 0; i < 2000 && got.size() < kFrames * 6U; ++i) {
+        (void)iec104_server_poll(server, 1);
+        const ssize_t n = ::recv(fd, buf.data(), buf.size(), MSG_DONTWAIT);
+        if (n > 0) {
+            got.insert(got.end(), buf.begin(), buf.begin() + n);
+        }
+    }
+    for (const auto& l : log.lines) {
+        EXPECT_EQ(l.find("closed"), std::string::npos) << l;
+    }
+    EXPECT_EQ(iec104_server_connection_count(server), 1U);
+    ASSERT_EQ(got.size(), kFrames * 6U);
+    for (std::size_t i = 0; i < kFrames; ++i) {
+        ASSERT_EQ(got[i * 6U + 2U], 0x83U) << "frame " << i; // TESTFR con
+    }
+    ::close(fd);
+    iec104_server_destroy(server);
+}
+
+// Rule: the close reason of an output overflow is its own, not "socket error".
+TEST(Operation, OverflowHasItsOwnCloseReason) {
+    EXPECT_STREQ(iec104_close_reason_string(IEC104_CLOSE_OVERFLOW),
+                 "output overflow (peer does not read)");
 }

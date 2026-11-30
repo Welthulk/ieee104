@@ -12,6 +12,8 @@
  */
 #include "transport/link.hpp"
 
+#include "codec/apci.hpp"
+
 #include <algorithm>
 #include <cstring>
 #include <poll.h>
@@ -79,7 +81,11 @@ short Link::poll_events() const noexcept {
         return 0; // test aid: nothing is read or written
     }
     const bool tls_wants_write = tls_ != nullptr && (tls_->poll_events() & POLLOUT) != 0;
-    return static_cast<short>(POLLIN | (pending_fill_ > 0U || tls_wants_write ? POLLOUT : 0));
+    // No POLLIN while the answers to earlier input are not taken (back-pressure,
+    // see read_input()); otherwise poll() would return at once on every round.
+    const bool can_read = conn_.input_room() >= codec::kApciLength;
+    const bool output_waits = pending_fill_ > 0U || tls_wants_write || !can_read;
+    return static_cast<short>((can_read ? POLLIN : 0) | (output_waits ? POLLOUT : 0));
 }
 
 apci::TimeMs Link::next_deadline() const noexcept {
@@ -250,9 +256,26 @@ LinkCloseReason Link::io_failure(iec104_status st) const noexcept {
 
 void Link::read_input(apci::TimeMs now, LinkSink& sink) noexcept {
     std::array<std::uint8_t, 4096> buf{};
+    // Plain TCP: at most kReadBudget octets per round, so that one fast sender
+    // cannot starve the other links and the caller; the rest stays in the
+    // socket and poll() reports it again. TLS: read on until it would block,
+    // because data already decrypted inside the TLS session raises no new
+    // poll() event.
+    constexpr std::size_t kReadBudget = std::size_t{64U} * 1024U;
+    std::size_t total = 0;
     for (;;) {
+        if (tls_ == nullptr && total >= kReadBudget) {
+            return;
+        }
+        // Back-pressure: read only what the state machine can answer now. While
+        // the peer does not take its answers, the rest waits in the socket (or
+        // in the TLS session) until the output has drained (poll_events()).
+        const std::size_t room = std::min(buf.size(), conn_.input_room());
+        if (room < codec::kApciLength) {
+            return;
+        }
         std::size_t n = 0;
-        const iec104_status st = io_read(buf.data(), buf.size(), n);
+        const iec104_status st = io_read(buf.data(), room, n);
         if (st == IEC104_ERR_WOULD_BLOCK) {
             return;
         }
@@ -266,13 +289,17 @@ void Link::read_input(apci::TimeMs now, LinkSink& sink) noexcept {
             finish(reason, sink);
             return;
         }
+        total += n;
         // receive() stops when its event queue is full; empty it and go on.
+        // The answers (S-frames, TESTFR con) go out after every block, so that
+        // a burst of frames cannot fill the output buffer of the state machine.
         std::size_t pos = 0;
         while (pos < n && conn_.state() != apci::State::Closed) {
             pos += conn_.receive(buf.data() + pos, n - pos, now);
             dispatch_events(sink);
+            flush_output();
         }
-        if (conn_.state() == apci::State::Closed) {
+        if (conn_.state() == apci::State::Closed || close_reason_ != LinkCloseReason::None) {
             return;
         }
     }

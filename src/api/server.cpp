@@ -432,6 +432,31 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
         }
     }
 
+    void skipped_point(const codec::AsduHeader& header,
+                       const codec::InformationObject& object) override {
+        logger().write(IEC104_LOG_WARNING, current_connection,
+                       "point type " + std::to_string(header.type_id) + " ioa " +
+                           std::to_string(object.ioa) +
+                           " left out of an interrogation answer: cannot be encoded");
+    }
+
+    // A point the encoder rejects with the station's profile (value, IOA, common
+    // address); checked before it enters the image, so that it can never be
+    // stored and later silently fail to go out.
+    [[nodiscard]] iec104_status encodable(std::uint16_t common_address, std::uint8_t type,
+                                          const codec::InformationObject& o) const {
+        codec::AsduHeader h{};
+        h.type_id = type;
+        h.cause = IEC104_COT_SPONTANEOUS;
+        h.originator = originator;
+        h.common_address = common_address;
+        std::array<std::uint8_t, codec::kMaxAsduLength> buf{};
+        std::size_t n = 0;
+        return codec::encode_asdu(h, &o, 1, profile, buf.data(), buf.size(), n) == IEC104_OK
+                   ? IEC104_OK
+                   : IEC104_ERR_OUT_OF_RANGE;
+    }
+
     void discarded_command(const codec::AsduHeader& header,
                            const codec::InformationObject& object) override {
         logger().write(IEC104_LOG_WARNING, current_connection,
@@ -677,7 +702,11 @@ iec104_status iec104_server_add_point(iec104_server* server, uint16_t common_add
         return IEC104_ERR_INVALID_ARGUMENT;
     }
     codec::InformationObject o{};
-    const iec104_status st = api::to_codec(*point, o);
+    iec104_status st = api::to_codec(*point, o);
+    if (st != IEC104_OK) {
+        return st;
+    }
+    st = server->encodable(common_address, point->type, o);
     if (st != IEC104_OK) {
         return st;
     }
@@ -691,6 +720,11 @@ iec104_status iec104_server_update(iec104_server* server, uint16_t common_addres
     }
     codec::InformationObject o{};
     iec104_status st = api::to_codec(*object, o);
+    if (st != IEC104_OK) {
+        return st;
+    }
+    // Checked before the image changes: a failed update leaves the old value.
+    st = server->encodable(common_address, object->type, o);
     if (st != IEC104_OK) {
         return st;
     }

@@ -56,7 +56,13 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | 6 | W1: Typnummern aus der Typtabelle | bestehende Tests |
 | 7 | Doku (docs/05 E13 ff., docs/06 Grenzen), CHANGELOG, Lieferung 1.1.0 | debug, asan, clang, Fuzz 10 min je Fuzzer |
 
-## 5. Definition of Done
+## 5. Stand
+
+| Schritt | Ergebnis |
+| --- | --- |
+| 1 (R4, R5, R6, R8) | erledigt 30.11.2026: E13 (negative Bestätigung bei mehreren Objekten/SQ); `add_point`/`update` prüfen Kodierbarkeit vor dem Abbild; Generalabfrage überspringt nur den fehlerhaften Punkt (Log); Gegendruck im Link (`input_room()`, kein POLLIN bei vollem Ausgabepuffer, Leeren je Block, 64 KiB je Runde bei TCP); neuer Schließgrund `IEC104_CLOSE_OVERFLOW`. Tests schlagen auf altem Code fehl |
+
+## 6. Definition of Done
 
 - [ ] Jeder Befund R1–R13, W1–W6 behoben oder mit Begründung bewusst offen (Tabelle hier ergänzen).
 - [ ] Jeder Fix hat einen Test, der auf 1.0.3 fehlschlägt.

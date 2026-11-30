@@ -527,6 +527,11 @@ void Connection::trace(bool outgoing, const std::uint8_t* apdu, std::size_t leng
     }
 }
 
+std::size_t Connection::input_room() const noexcept {
+    const std::size_t free_space = kOutputCapacity - out_fill_;
+    return free_space > kControlReserve ? free_space - kControlReserve : 0U;
+}
+
 bool Connection::append_output(const std::uint8_t* data, std::size_t size) noexcept {
     if (kOutputCapacity - out_fill_ < size) {
         // Only possible if the caller never takes the output: control frames

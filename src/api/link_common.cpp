@@ -86,7 +86,7 @@ iec104_close_reason to_c(transport::LinkCloseReason reason, apci::CloseReason pr
     case apci::CloseReason::UnexpectedFrame:
         return IEC104_CLOSE_UNEXPECTED_FRAME;
     case apci::CloseReason::OutputOverflow:
-        return IEC104_CLOSE_SOCKET_ERROR;
+        return IEC104_CLOSE_OVERFLOW;
     case apci::CloseReason::LocalRequest:
     case apci::CloseReason::None:
         break;

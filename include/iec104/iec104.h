@@ -205,7 +205,9 @@ typedef enum iec104_close_reason {
     IEC104_CLOSE_MALFORMED = 8,         /**< The byte stream is not a valid APDU sequence. */
     IEC104_CLOSE_UNEXPECTED_FRAME = 9,  /**< Frame not allowed in the current state or role. */
     IEC104_CLOSE_SOCKET_ERROR = 10,     /**< A socket operation failed. */
-    IEC104_CLOSE_TLS = 11               /**< TLS handshake failed or TLS error (see on_security). */
+    IEC104_CLOSE_TLS = 11,              /**< TLS handshake failed or TLS error (see on_security). */
+    /** Output not taken: the peer sends faster than it reads the answers. Since 1.1. */
+    IEC104_CLOSE_OVERFLOW = 12
 } iec104_close_reason;
 
 /** @brief Short English name of a link state. Never NULL. */

@@ -148,6 +148,27 @@ bool ServerSession::known_station(std::uint16_t common_address, std::uint8_t typ
     return image.has_station(common_address) || commands.has_station(common_address);
 }
 
+bool ServerSession::single_object(const codec::AsduHeader& header, const codec::DecodedAsdu& d,
+                                  const std::uint8_t* asdu, std::size_t length) {
+    if (d.object_count == 0U) {
+        return false; // nothing to act on, nothing to answer
+    }
+    // A request in control direction carries exactly one object, without SQ
+    // (docs/05_Normfragen_und_Festlegungen.md, E13). Taking only the first of
+    // several would confirm the whole ASDU but execute a part of it.
+    if (d.object_count == 1U && !header.sequence) {
+        return true;
+    }
+    std::uint8_t cause = header.cause;
+    if (cause == kCotActivation) {
+        cause = kCotActivationCon;
+    } else if (cause == kCotDeactivation) {
+        cause = kCotDeactivationCon;
+    }
+    answer(asdu, length, cause, true);
+    return false;
+}
+
 bool ServerSession::handle(const std::uint8_t* asdu, std::size_t length,
                            const StationContext& station, CommandHandler& handler) {
     const ProcessImage& image = *station.image;
@@ -174,7 +195,7 @@ bool ServerSession::handle(const std::uint8_t* asdu, std::size_t length,
     if (d.type->direction == codec::Direction::Monitor) {
         return false; // data for the application
     }
-    if (d.object_count == 0U) {
+    if (!single_object(header, d, asdu, length)) {
         return true;
     }
     const codec::InformationObject& o = objects[0];
@@ -593,8 +614,18 @@ bool ServerSession::pump_job(Item& job, AsduSender& sender) {
     std::size_t used = 0;
     if (codec::encode_asdu_fitting(h, objects.data(), objects.size(), profile_, buf.data(),
                                    buf.size(), n, used) != IEC104_OK) {
-        ++job.next; // a point that cannot be encoded is skipped, not retried forever
-        return true;
+        // Some point of the run cannot be encoded. Send the first one alone; only
+        // a point that fails on its own is left out (and reported), so that one
+        // bad point never hides the valid ones of the same run.
+        if (codec::encode_asdu(h, objects.data(), 1, profile_, buf.data(), buf.size(), n) !=
+            IEC104_OK) {
+            if (observer_ != nullptr) {
+                observer_->skipped_point(h, objects.front());
+            }
+            ++job.next;
+            return true;
+        }
+        used = 1;
     }
     if (sender.send(buf.data(), n) != IEC104_OK) {
         return false;

@@ -201,7 +201,8 @@ close_hint(reason::Integer) = get(Dict(
     4 => "keine Antwort innerhalb t0 – Adresse im Netz erreichbar?",
     5 => "Gegenstelle hat nicht rechtzeitig quittiert (t1) – Timer der Gegenstelle prüfen",
     9 => "Rahmen im falschen Zustand oder in falscher Rolle",
-    11 => "TLS-Fehler, siehe TLS-Ereignis"), Int(reason),
+    11 => "TLS-Fehler, siehe TLS-Ereignis",
+    12 => "Gegenstelle sendet schneller, als sie die Antworten abholt (Ausgabepuffer voll)"), Int(reason),
     "Grund $(reason): " * IEC104.close_reason_string(reason))
 
 # Allowed values per type (time-tagged types like their base type).

@@ -171,6 +171,8 @@ const char* iec104_close_reason_string(iec104_close_reason reason) {
         return "socket error";
     case IEC104_CLOSE_TLS:
         return "TLS failure";
+    case IEC104_CLOSE_OVERFLOW:
+        return "output overflow (peer does not read)";
     }
     return "unknown reason";
 }
