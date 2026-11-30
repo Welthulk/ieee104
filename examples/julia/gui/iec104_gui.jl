@@ -30,6 +30,7 @@ include(joinpath(@__DIR__, "..", "IEC104.jl"))
 using .IEC104
 using Sockets
 using Printf
+using Random
 include(joinpath(@__DIR__, "frames.jl"))   # description of frames for the commented protocol
 using .Frames
 include(joinpath(@__DIR__, "capture.jl"))  # listening in: frames from a pcap/pcapng file
@@ -148,6 +149,11 @@ list_file() = get(ENV, "IEC104_GUI_LISTE", joinpath(homedir(), ".config", "iec10
 # Address and port of the GUI, set by main(). The station listens on the same address.
 const GUI_ADDRESS = Ref("127.0.0.1")
 const GUI_PORT = Ref(0)
+# Access key: required (page ?k=..., API header X-IEC104-Key) as soon as the GUI
+# listens on more than this computer; "" = not required. IEC104_GUI_KEY sets it
+# explicitly (also on 127.0.0.1, e.g. for tests).
+const ACCESS_KEY = Ref("")
+is_loopback(a) = a == "127.0.0.1" || a == "::1" || a == "localhost"
 
 "Counterpart lib60870: an unchanged example program as separate process (never linked)."
 mutable struct Peer
@@ -1337,6 +1343,12 @@ function handle(sock)
             elseif startswith(path, "/api/") && get(headers, "x-iec104-gui", "") != "1"
                 ("403 Forbidden", "text/plain; charset=utf-8",
                  "Zugriff verweigert: Kopfzeile X-IEC104-GUI fehlt\n")
+            elseif !isempty(ACCESS_KEY[]) &&
+                   (startswith(path, "/api/") ? get(headers, "x-iec104-key", "") :
+                    get(parse_query(query), "k", "")) != ACCESS_KEY[]
+                ("403 Forbidden", "text/plain; charset=utf-8",
+                 "Zugriff verweigert: Zugangsschlüssel fehlt; die vollständige Adresse steht " *
+                 "beim Start der GUI im Terminal\n")
             else
                 route(String(path), parse_query(query))
             end
@@ -1362,15 +1374,21 @@ end
 # --- Main ----------------------------------------------------------------------------
 
 function main(port = 8080, address = "127.0.0.1", lib60870 = "")
-    address == "127.0.0.1" ||
-        @warn "Die GUI ist ohne Anmeldung von $address aus erreichbar und kann Befehle senden."
     GUI_ADDRESS[] = address
+    ACCESS_KEY[] = get(ENV, "IEC104_GUI_KEY", "")
+    if isempty(ACCESS_KEY[]) && !is_loopback(address)
+        ACCESS_KEY[] = bytes2hex(rand(Random.RandomDevice(), UInt8, 16))
+    end
     PEER.folder = peer_folder(lib60870)
     atexit(peer_kill)
     list_load()   # before the start line: scripts wait for it
     server = listen(parse(IPAddr, address), port)
     GUI_PORT[] = Int(getsockname(server)[2])   # port 0: the one chosen by the system
     println("IEC 104 Test-GUI (Library ", IEC104.version(), "): http://localhost:$(GUI_PORT[])")
+    if !isempty(ACCESS_KEY[])
+        # Other computers can reach it: only with the key (the GUI can send commands).
+        println("Zugang nur mit Schlüssel: http://<Adresse dieses Rechners>:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
+    end
     flush(stdout)   # scripts wait for this line
     note("GUI gestartet, Library " * IEC104.version())
     if !isempty(PEER.folder)

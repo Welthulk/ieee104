@@ -388,7 +388,9 @@ function ranges() {
   document.getElementById('prange').textContent = RANGE[v('ptype')] || '';
 }
 // Every request names the GUI; pages of other sites cannot send this header.
-const GUI_HEADER = {headers: {'X-IEC104-GUI': '1'}};
+// Access key from the address (?k=...), required when the GUI is reachable from other computers.
+const ACCESS = new URLSearchParams(location.search).get('k') || '';
+const GUI_HEADER = {headers: ACCESS ? {'X-IEC104-GUI': '1', 'X-IEC104-Key': ACCESS} : {'X-IEC104-GUI': '1'}};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const typeName = t => TYPES[t] ? TYPES[t].split(' ')[0] : t;
 

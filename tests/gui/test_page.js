@@ -56,12 +56,18 @@ globalThis.document = {
   querySelectorAll(q) { return q === 'section.tab' ? sections : q === 'nav button' ? navButtons : []; },
   createElement(t) { return makeEl(t, ''); }, body: {appendChild() {}}, activeElement: null};
 globalThis.Option = function (text, value) { this.text = text; this.value = String(value); this.disabled = false; };
-globalThis.URLSearchParams = function (o) { this.o = o; };
+globalThis.URLSearchParams = function (o) {
+  // From an object (requests of the page) or a query string (location.search).
+  this.o = typeof o === 'string'
+    ? Object.fromEntries(o.replace(/^\?/, '').split('&').filter(Boolean).map(kv => kv.split('=').map(decodeURIComponent)))
+    : o;
+};
+URLSearchParams.prototype.get = function (k) { return k in this.o ? this.o[k] : null; };
 URLSearchParams.prototype.toString = function () {
   return Object.entries(this.o).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&');
 };
 globalThis.isSecureContext = true;   // in gjs, window is the global object itself
-globalThis.location = {hash: "", href: "http://localhost/"};
+globalThis.location = {hash: "", search: "", href: "http://localhost/"};
 globalThis.navigator = {clipboard: {writeText: async t => { globalThis.clipboard = t; }}};
 globalThis.alert = t => { globalThis.lastAlert = t; };
 globalThis.confirm = () => true;

@@ -42,7 +42,8 @@ if [ "$ADDR" = 127.0.0.1 ]; then
     echo "Test-GUI startet. Im Browser öffnen: http://localhost:$PORT"
 else
     IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-    echo "Test-GUI startet auf $ADDR. Im Browser öffnen: http://${IP:-<adresse dieses Rechners>}:$PORT"
+    echo "Test-GUI startet auf $ADDR, von anderen Rechnern erreichbar: nur mit Zugangsschlüssel."
+    echo "Die vollständige Adresse (…/?k=…) erscheint gleich; Rechner: ${IP:-<adresse dieses Rechners>}"
 fi
 echo "Bereit ist sie, sobald die Zeile \"IEC 104 Test-GUI ...\" erscheint (Strg-C beendet)."
 if [ -n "$LIB60870" ]; then

@@ -282,6 +282,10 @@ wait_state 10 "Umschaltung nach Trennen" 0 '"paths":\{"count":2,"leading":[12],"
 sleep 1
 act 'series?do=stop'
 wait_state 5 "Reihe nach Zurücksetzen ohne Fehlende" 0 '"series":\{"on":false,[^}]*"missing":0,"dup":[0-9]+,"pending":0\}'
+# Review G1: a value far beyond the sent numbers (e.g. from a foreign station) is ignored.
+act 'server/point?type=13&ioa=9000&value=100000000000'
+sleep 1
+wait_state 5 "Reihe ignoriert fremde große Werte" 0 '"series":\{"on":false,[^}]*"missing":0,'
 S3="$(last_seq)"
 act 'client/stop'
 wait_state 10 "STOPDT auf beiden Wegen ohne Umschaltung" "$S3" \

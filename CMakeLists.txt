@@ -362,6 +362,10 @@ if(IEC104_BUILD_TESTS AND BUILD_SHARED_LIBS)
         # Empty IEC104_LIB60870: without lib60870, even if set in the environment.
         set_tests_properties(Julia.Gui PROPERTIES TIMEOUT 300
             ENVIRONMENT "${_gui_env};IEC104_LIB60870=")
+        # Access key of the GUI (forced on 127.0.0.1 for the test).
+        add_test(NAME Julia.GuiKey
+            COMMAND ${PROJECT_SOURCE_DIR}/tests/gui/test_key.sh $<TARGET_FILE:iec104>)
+        set_tests_properties(Julia.GuiKey PROPERTIES TIMEOUT 300 ENVIRONMENT "${_gui_env}")
         # The page script itself, run by gjs (GNOME JavaScript) against a running GUI.
         find_program(IEC104_GJS gjs)
         if(IEC104_GJS)

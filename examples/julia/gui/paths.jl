@@ -85,7 +85,11 @@ end
 
 "Value of the series IOA delivered to the controlling station (called by cb_client_object)."
 function series_seen(ioa, cause, value)
-    (ioa == PATHS.series_ioa && cause == 3 && isinteger(value) && value >= 1) || return
+    # Only numbers the own stations sent: a foreign station (or a huge value)
+    # can neither break the callback (Int overflow) nor grow the BitSet.
+    PATHS.series_sent > 0 || return
+    (ioa == PATHS.series_ioa && cause == 3 && isinteger(value) &&
+     1 <= value <= PATHS.series_sent) || return
     n = Int(value)
     n > PATHS.series_base || return   # sent before the last reset
     if n in PATHS.series_seen
