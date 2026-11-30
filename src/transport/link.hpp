@@ -203,6 +203,8 @@ class Link {
     LinkCloseReason close_reason_{LinkCloseReason::None};
     apci::CloseReason protocol_reason_{apci::CloseReason::None};
     bool reported_closed_{false};
+    bool tls_write_failed_{
+        false};          // close_reason_ TlsError came from a write: report it in finish()
     bool silent_{false}; // test aid, see set_silent()
     LinkSink* trace_sink_{nullptr};
 

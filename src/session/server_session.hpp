@@ -134,9 +134,10 @@ struct SessionStats {
     std::uint64_t requests{0}; ///< Interrogations, counter interrogations, reads, tests.
     std::uint64_t commands_accepted{
         0}; ///< Commands, clock syncs, resets accepted by the application.
-    std::uint64_t commands_rejected{0};  ///< ... rejected by the application.
-    std::uint64_t commands_discarded{0}; ///< Discarded: older than the maximum command delay.
-    std::uint64_t negative_answers{0};   ///< Answers with P/N = 1 (incl. causes 44..47).
+    std::uint64_t commands_rejected{0}; ///< ... rejected by the application.
+    std::uint64_t commands_discarded{
+        0}; ///< Discarded: time tag invalid or beyond the maximum delay (E16).
+    std::uint64_t negative_answers{0}; ///< Answers with P/N = 1 (incl. causes 44..47).
 };
 
 /** @brief Everything the station provides to a session for handling one request (never NULL). */

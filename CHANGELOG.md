@@ -16,11 +16,12 @@ Robuster gegen fehlerhafte oder feindliche Gegenstellen; die API ist nur ergänz
 
 Anders als in 1.0, bitte beim Umstieg beachten:
 
-- TLS-Leitstelle ohne `peer_name`: Das Zertifikat der Station muss die angewählte Adresse bzw. den Namen enthalten; `peer_name = "*"` schaltet das ab.
+- TLS-Leitstelle ohne `peer_name` und ohne `peer_fingerprint`: Das Zertifikat der Station muss die angewählte Adresse bzw. den Namen enthalten; `peer_name = "*"` schaltet das ab.
 - Höchstens 16 Verbindungen je Station, weitere werden sofort geschlossen.
 - Mit `max_command_delay_ms` werden auch Befehle verworfen, deren Zeitmarke zu weit in der Zukunft liegt; die Leitstelle muss UTC senden.
 - Lauschen ohne Adresse nimmt IPv4 und IPv6 an; IPv4-Gegenstellen erscheinen im Log als `[::ffff:a.b.c.d]`.
 - Konfigurationsdatei: `#` und `;` beginnen einen Kommentar nur am Zeilenanfang oder nach Leerraum.
+- C++: Alle Funktionen der C-API sind jetzt `noexcept`. Eigene C++-Deklarationen dieser Funktionen (z. B. Attrappen für Tests) brauchen das ebenfalls; fertig gebaute Programme laufen unverändert.
 
 ## 1.0.3 (30.11.2026)
 

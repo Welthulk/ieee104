@@ -358,7 +358,7 @@ Alles Weitere bleibt gleich: Callbacks, Senden, Poll.
 | CA, eigenes Zertifikat, Schlüssel | `ca_file`, `certificate_file`, `private_key_file` | – (CA immer, Zertifikat am Server Pflicht) |
 | verschlüsselter Schlüssel | `key_password` | – |
 | Sperrliste | `crl_file` | keine Prüfung |
-| Name der Gegenstelle | `peer_name` (DNS-Name oder Adresse) | keine Namensprüfung |
+| Name der Gegenstelle | `peer_name` (DNS-Name oder Adresse; `"*"` = keine Prüfung) | Server: keine Namensprüfung; Leitstelle: angewählte Adresse bzw. Name (ohne `peer_fingerprint`) |
 | Zertifikat festnageln | `peer_fingerprint` (SHA-256, hex) | aus |
 | Versionen | `min_version`, `max_version` | 1.2 bis 1.3 |
 | Suites | `cipher_list` (1.2), `cipher_suites` (1.3), OpenSSL-Schreibweise | ECDHE mit AEAD |
@@ -407,5 +407,5 @@ if (cfg.use_tls) iec104_client_set_tls(client, &cfg.tls);
 | Reicht der Speicher des Prozesses trotzdem nicht, endet der Prozess (`std::terminate`); alle Funktionen sind für C++ `noexcept` | die Library ist ohne C++-Ausnahmen gebaut; eine Ausnahme ohne Aufräumen in die Anwendung wäre schlimmer |
 | Select/Execute gilt je Verbindung: zwei Leitstellen können denselben Befehlspunkt zugleich auswählen; `on_command` sieht beide Selects und darf den zweiten ablehnen | die Auswahl ist Zustand der Verbindung, nicht des Punkts |
 | TLS-Client ohne `peer_name` und Fingerabdruck prüft den Namen aus `connect` (bzw. aus dem Weg); `peer_name = "*"` schaltet die Namensprüfung ab | sonst könnte jede Station derselben CA antworten |
-| TLS 1.2: Renegotiation durch die Gegenstelle ist erlaubt (IEC 62351-3); danach werden CA und Fingerabdruck erneut geprüft. Eine neue Sperrliste wirkt nach erneutem `*_set_tls()` | Sperrlisten werden beim Anlegen des Kontexts geladen |
-| TLS: `peer_name` oder `peer_fingerprint` setzen, wenn die CA auch andere Stationen ausstellt | sonst wird jedes gültige Zertifikat der CA angenommen |
+| TLS 1.2: Renegotiation durch die Gegenstelle ist erlaubt (IEC 62351-3); danach werden CA und Fingerabdruck erneut geprüft. Solange sie läuft, sendet die Library nichts und liest nur. Eine neue Sperrliste wirkt nach erneutem `*_set_tls()` | Sperrlisten werden beim Anlegen des Kontexts geladen |
+| TLS-Server: `peer_name` oder `peer_fingerprint` setzen, wenn die CA auch andere Leitstellen ausstellt | sonst wird jedes gültige Zertifikat der CA angenommen |

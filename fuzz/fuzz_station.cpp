@@ -18,6 +18,8 @@
  *   op 1  budget b                  the window takes b more ASDUs (pump)
  *   op 2  ioa, value                update of a point in the image
  *   op 3  -                         a point whose value cannot be encoded
+ *   op 4  count c                   the last ASDU again, c * 64 times (reaches
+ *                                   the limit of the queue with a short input)
  *
  * Invariants (abort on violation):
  *   - no crash, no sanitizer finding;
@@ -138,9 +140,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     s.on_started(image, commands, options);
 
     std::size_t command_requests = 0;
+    const std::uint8_t* last = nullptr; // last ASDU of op 0
+    std::size_t last_length = 0;
     std::size_t i = 0;
     while (i < size) {
-        const std::uint8_t op = data[i++] & 3U;
+        const std::uint8_t op = data[i++] % 5U;
         if (op == 0U) {
             if (i >= size) {
                 break;
@@ -149,8 +153,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             if (n > 0U && n <= codec::kMaxAsduLength) {
                 command_requests += is_command(data[i]) ? 1U : 0U;
                 (void)s.handle(data + i, n, station, handler);
+                last = data + i;
+                last_length = n;
             }
             i += n;
+        } else if (op == 4U) {
+            if (i >= size) {
+                break;
+            }
+            const std::size_t repeat = std::size_t{data[i++]} * 64U;
+            for (std::size_t r = 0; last != nullptr && r < repeat; ++r) {
+                command_requests += is_command(last[0]) ? 1U : 0U;
+                (void)s.handle(last, last_length, station, handler);
+            }
         } else if (op == 1U) {
             if (i >= size) {
                 break;

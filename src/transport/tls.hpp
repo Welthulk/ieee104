@@ -122,6 +122,12 @@ class TlsSession {
     [[nodiscard]] virtual bool has_buffered_input() const noexcept = 0;
 
     /**
+     * @brief true while a TLS 1.2 renegotiation runs: write() then returns
+     *        WOULD_BLOCK, the caller only reads (the handshake goes on there).
+     */
+    [[nodiscard]] virtual bool renegotiating() const noexcept = 0;
+
+    /**
      * @brief Starts a key renewal: key update (TLS 1.3) or renegotiation (TLS 1.2).
      * @return IEC104_OK when started; IEC104_ERR_UNSUPPORTED if renegotiation
      *         is switched off; IEC104_ERR_IO on failure.

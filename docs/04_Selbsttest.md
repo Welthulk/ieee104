@@ -26,7 +26,7 @@ Befehlspunkte des Selbsttest-Servers:
 | 6000 | 45 (C_SC_NA_1, Einzelbefehl) | Select/Execute, Auswahl 2 s gültig | schaltet IOA 300 und meldet sie spontan |
 | 6001 | 58 (C_SC_TA_1, Einzelbefehl mit Zeitmarke) | direkt | ausführen |
 
-Befehle mit Zeitmarke, die älter als 10 s sind, verwirft der Server ohne Antwort (maximale Befehlsverzögerung nach AMD1). Befehle an andere IOAs lehnt er mit Ursache 47 ab.
+Befehle mit Zeitmarke, die mehr als 10 s von der UTC-Uhr des Servers abweicht (älter oder in der Zukunft) oder ungültig ist, verwirft der Server ohne Antwort (maximale Befehlsverzögerung nach AMD1, E16). Befehle an andere IOAs lehnt er mit Ursache 47 ab.
 
 Der Client prüft im Selbsttest-Modus:
 

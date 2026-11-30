@@ -736,6 +736,20 @@ TEST(ServerSession, AnswerQueueIsBounded) {
     EXPECT_GE(f.session.queued(), ServerSession::kQueueLimit - 1U);
 }
 
+// Rule (E14, found by the review of 1.1.0): the negative mirror of an unknown
+// type is an answer as well and counts for the limit; a peer that floods
+// unknown types without taking the answers cannot grow the queue.
+TEST(ServerSession, UnknownTypeFloodIsBounded) {
+    Fixture f;
+    f.sender.budget = 0; // nothing can be sent
+    const std::array<std::uint8_t, 10> unknown{99, 1, 6, 0, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 30000; ++i) {
+        (void)f.session.handle(unknown.data(), unknown.size(), f.station(), f.handler);
+    }
+    EXPECT_LE(f.session.queued_answers(), ServerSession::kQueueLimit);
+    EXPECT_LE(f.session.queued(), ServerSession::kQueueLimit + 1U); // + end of initialization
+}
+
 // Rule (E14, found by the review of 1.1.0): only answers to requests count for
 // the limit. A station whose queue is full of its own data (or of group
 // events) still answers interrogations and passes commands on.

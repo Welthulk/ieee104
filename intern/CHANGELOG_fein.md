@@ -22,6 +22,7 @@ Aufgabe TASK-013, Befunde aus `intern/06_Review_2026-11-30.md` und `intern/07_Re
 | Julia | `server_listen` Default 127.0.0.1; `server_set_tls`; `GC.@preserve` bei TLS-Aufrufen |
 | Paket/Werkzeug | SHA256SUMS im Binärpaket und in `testgegenstelle/`; `make_test_certs.sh` mit umask 077; feste Stände beim Klonen (lib60870 v2.4.1, AFL++ v4.40c); `safe.directory` nur für den Quellordner; C-Beispiele prüfen Rückgaben |
 | Doku | docs/05 E13–E16; docs/06 Grenzen und Regeln; docs/13 TLS ausprobieren (Wunsch des Nutzers) mit Test `Julia.GuiTls`; docs/07 Zugangsschlüssel; Featureliste, Bilder |
+| Prüfung | Unabhängige Prüfung und Gegenprüfung: nur Antworten zählen für E14 (auch Spiegel unbekannter Typen); TLS: gepufferte Daten nach Gegendruck lesen, während Renegotiation nicht schreiben (nur lesen, POLLIN), Resumption nur beim selben Host, Pin auch in write/renew, Fehlertext auch beim Schreiben; Tests `TlsSessions.*`, `ServerSession.OwnDataDoesNotBlockAnswers`, `UnknownTypeFloodIsBounded`; fuzz_station Op 4 |
 
 ## 1.0.3 (30.11.2026)
 

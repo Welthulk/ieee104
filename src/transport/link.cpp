@@ -82,6 +82,10 @@ short Link::poll_events() const noexcept {
     if (silent_) {
         return 0; // test aid: nothing is read or written
     }
+    if (tls_ != nullptr && tls_->renegotiating()) {
+        // Output waits until the handshake is done; only reading drives it.
+        return static_cast<short>(POLLIN | tls_->poll_events());
+    }
     const bool tls_wants_write = tls_ != nullptr && (tls_->poll_events() & POLLOUT) != 0;
     // No POLLIN while the answers to earlier input are not taken (back-pressure,
     // see read_input()); otherwise poll() would return at once on every round.
@@ -270,7 +274,11 @@ void Link::read_input(apci::TimeMs now, LinkSink& sink) noexcept {
         // Back-pressure: read only what the state machine can answer now. While
         // the peer does not take its answers, the rest waits in the socket (or
         // in the TLS session) until the output has drained (poll_events()).
-        const std::size_t room = std::min(buf.size(), conn_.input_room());
+        // During a TLS renegotiation the output cannot drain (it waits for the
+        // handshake, which only reading completes): read on regardless. The
+        // state machine closes with IEC104_CLOSE_OVERFLOW if its output fills.
+        const bool handshake = tls_ != nullptr && tls_->renegotiating();
+        const std::size_t room = handshake ? buf.size() : std::min(buf.size(), conn_.input_room());
         if (room < codec::kApciLength) {
             return;
         }
@@ -367,6 +375,7 @@ void Link::flush_output() noexcept {
     const iec104_status st = io_write(pending_.data(), pending_fill_, written);
     if (st != IEC104_OK) {
         close_reason_ = io_failure(st);
+        tls_write_failed_ = close_reason_ == LinkCloseReason::TlsError;
         return;
     }
     std::memmove(pending_.data(), pending_.data() + written, pending_fill_ - written);
@@ -398,6 +407,12 @@ void Link::finish(LinkCloseReason reason, LinkSink& sink) noexcept {
         tls_->shutdown();
     }
     socket_.reset();
+    if (tls_write_failed_ && reason == LinkCloseReason::TlsError) {
+        // Failed while writing (no sink there): report the cause now, as a
+        // failed read does, e.g. "peer certificate does not match ...".
+        tls_write_failed_ = false;
+        sink.on_tls(id_, TlsEvent::Error, tls_->error());
+    }
     sink.on_closed(id_, reason, protocol_reason_);
 }
 

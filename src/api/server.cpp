@@ -567,7 +567,8 @@ struct iec104_server : api::CallbackSink, session::CommandHandler, session::Sess
         logger().write(IEC104_LOG_WARNING, current_connection,
                        "command type " + std::to_string(header.type_id) + " ioa " +
                            std::to_string(object.ioa) +
-                           " discarded: older than the maximum command delay");
+                           " discarded: time tag invalid or further than the maximum command delay"
+                           " from the UTC clock (past or future)");
     }
 
     // Queues @p asdu on one started connection, or (connection 0) as event for all groups.

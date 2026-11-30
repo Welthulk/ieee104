@@ -9,16 +9,19 @@
  * @brief TLS sessions of the transport layer, directly over a socket pair.
  *
  * For what the C API cannot show on 127.0.0.1 alone: which host a session is
- * resumed for, and data waiting inside the TLS session.
+ * resumed for, data waiting inside the TLS session, and a TLS 1.2
+ * renegotiation while the peer sends.
  * Certificates: test PKI of tools/make_test_certs.sh (server names localhost
  * and 127.0.0.1). Rules: docs/06_Anleitung.md, section 7 and "Regeln".
  */
+#include "transport/link.hpp"
 #include "transport/tcp.hpp"
 #include "transport/tls.hpp"
 
 #include <array>
 #include <gtest/gtest.h>
 #include <memory>
+#include <poll.h>
 #include <string>
 #include <sys/socket.h>
 
@@ -145,4 +148,86 @@ TEST_F(TlsSessions, BufferedInputIsReported) {
     EXPECT_FALSE(p.client->has_buffered_input());
     EXPECT_EQ(p.transfer(std::string(40, 'x'), 6), std::string(40, 'x')); // 6 octets at a time
     EXPECT_FALSE(p.client->has_buffered_input());
+}
+
+namespace {
+
+struct RecordingSink : LinkSink {
+    bool closed{false};
+    LinkCloseReason reason{LinkCloseReason::None};
+    int renewals{0};
+    std::string errors;
+    void on_asdu(std::uint32_t /*id*/, const std::uint8_t* /*asdu*/, std::size_t /*n*/) override {}
+    void on_state(std::uint32_t /*id*/, iec104::apci::State /*state*/) override {}
+    void on_closed(std::uint32_t /*id*/, LinkCloseReason r,
+                   iec104::apci::CloseReason /*p*/) override {
+        closed = true;
+        reason = r;
+    }
+    void on_tls(std::uint32_t /*id*/, TlsEvent event, const std::string& text) override {
+        renewals += event == TlsEvent::Renewal && text == "renegotiation complete" ? 1 : 0;
+        if (event == TlsEvent::Error) {
+            errors += text + "; ";
+        }
+    }
+};
+
+} // namespace
+
+// Rule (review of 1.1.0): during a TLS 1.2 renegotiation started by the client,
+// data of the station that arrives before its handshake answer must not end
+// the link. Before the fix the client answered the first TESTFR act, the write
+// drove the handshake, met the second record and OpenSSL failed ("unexpected
+// record"). Now the link writes nothing until the handshake is done.
+TEST_F(TlsSessions, RenegotiationWhileThePeerSends) {
+    TlsSettings cs = settings("client");
+    cs.max_version = kTls12;
+    cs.renewal_interval_ms = 1000;
+    cs.peer_name = "*";
+    std::shared_ptr<TlsContext> client_ctx;
+    std::string error;
+    ASSERT_EQ(create_tls_context(TlsRole::Client, cs, client_ctx, error), IEC104_OK) << error;
+
+    std::array<int, 2> fds{};
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, fds.data()), 0);
+    Socket server_socket(fds[1]);
+    std::unique_ptr<TlsSession> server;
+    ASSERT_EQ(server_ctx_->create_session(server_socket, "", server), IEC104_OK);
+    Link link;
+    RecordingSink sink;
+    iec104::apci::TimeMs now = 1000;
+    ASSERT_EQ(link.init_connecting(1, iec104::apci::ApciConfig{}, Socket(fds[0]), now, client_ctx,
+                                   "localhost"),
+              IEC104_OK);
+    bool server_done = false;
+    for (int i = 0; i < 200 && (link.connecting() || !server_done); ++i) {
+        link.service(POLLIN | POLLOUT, now, sink);
+        server_done = server_done || server->handshake() == IEC104_OK;
+    }
+    ASSERT_FALSE(link.connecting());
+    ASSERT_FALSE(sink.closed) << sink.errors;
+
+    now += 1500; // renewal interval over: the client sends its ClientHello
+    link.service(0, now, sink);
+    ASSERT_TRUE(link.connecting() == false && !sink.closed);
+    // Two TESTFR act in two records, before the station has read the ClientHello.
+    const std::array<std::uint8_t, 6> testfr_act{0x68, 0x04, 0x43, 0x00, 0x00, 0x00};
+    for (int r = 0; r < 2; ++r) {
+        std::size_t written = 0;
+        ASSERT_EQ(server->write(testfr_act.data(), testfr_act.size(), written), IEC104_OK);
+    }
+    std::string received;
+    std::array<std::uint8_t, 256> buf{};
+    for (int i = 0; i < 200 && !sink.closed && received.size() < 12U; ++i) {
+        link.service(POLLIN | POLLOUT, now, sink);
+        std::size_t n = 0;
+        if (server->read(buf.data(), buf.size(), n) == IEC104_OK) {
+            received.append(reinterpret_cast<const char*>(buf.data()), n);
+        }
+    }
+    EXPECT_FALSE(sink.closed) << "closed, reason " << static_cast<int>(sink.reason) << ": "
+                              << sink.errors;
+    const std::string con("\x68\x04\x83\x00\x00\x00", 6);
+    EXPECT_EQ(received, con + con) << "both TESTFR answered after the handshake";
+    EXPECT_EQ(sink.renewals, 1);
 }

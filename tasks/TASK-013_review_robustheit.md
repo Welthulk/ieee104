@@ -91,6 +91,7 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | 5 (W3, zweites Review) | erledigt 30.11.2026: `fuzz/fuzz_station.cpp` (Sitzung mit Zustand: Anfragen bei vollem Fenster, Abbild-Änderungen, nicht kodierbare Punkte); fand Spiegel mit falscher Ursache (E13), behoben mit Test. Zweites Review: C2, C3, C5, C7, M1, M2, M5, M6, L6b, L7, G1, G2, G3/G7 (SHA256SUMS), G4, G6, G8, G9, G10, CI-Vorlage |
 | 6 (W1) | erledigt 30.11.2026: `codec/type_ids.hpp` (Namen, `is_command_type`, `without_time_tag`, `is_bitstring_command`); alle Schichten darauf umgestellt; Tests `TypeIds.*` prüfen jeden Namen gegen die Typtabelle |
 | 7 (Doku, Lieferung) | TLS-Station in der GUI, `docs/13_TLS_ausprobieren.md` mit Test `Julia.GuiTls`; Featureliste, Bilder, CHANGELOG, Version 1.1.0 |
+| 8 (Prüfungen der Änderungen) | Unabhängige Prüfung (1 Agent) und Gegenprüfung (Workflow: 4 Prüfer, Kritiker). Behoben: Anwendungsdaten blockierten Antworten (nur Antworten zählen); Spiegel unbekannter Typen vor der Überlastprüfung (unbegrenzt, 1 Mio. nachgewiesen); Station-Fuzzer konnte die Grenze nie erreichen (Op 4 wiederholt); TLS-Daten nach Gegendruck in der Sitzung liegen geblieben; TLS 1.2 Renegotiation des Clients brach bei Daten der Station ab und sendete einen Schreibvorgang vor der Pin-Prüfung (jetzt: während Renegotiation nur lesen); Resumption bei anderem Host; TLS-Fehler beim Schreiben ohne Text; Doku (Header, docs/04/05/06/13, CHANGELOG). Kein ABI-Bruch (gdb ptype aller 28 Typen identisch bis auf `IEC104_CLOSE_OVERFLOW`) |
 
 ### Bewusst nicht geändert
 
@@ -109,8 +110,8 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 
 ## 6. Definition of Done
 
-- [ ] Jeder Befund R1–R13, W1–W6 behoben oder mit Begründung bewusst offen (Tabelle hier ergänzen).
-- [ ] Jeder Fix hat einen Test, der auf 1.0.3 fehlschlägt.
-- [ ] `debug`, `asan` grün, `clang` ohne Befund, Fuzzer je 10 min ohne Befund.
-- [ ] Unabhängige Prüfung der Änderungen.
+- [x] Jeder Befund R1–R13, W1–W6 behoben oder mit Begründung bewusst offen (Tabelle hier ergänzen).
+- [x] Jeder Fix hat einen Test, der auf 1.0.3 fehlschlägt (Gegenproben für die Fixes der Prüfungen gemacht).
+- [x] `debug`, `asan` grün, `clang` ohne Befund, Fuzzer je 10 min ohne Befund.
+- [x] Unabhängige Prüfung der Änderungen.
 - [ ] Lieferung 1.1.0.

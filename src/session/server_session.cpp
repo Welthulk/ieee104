@@ -205,7 +205,10 @@ bool ServerSession::handle_request(const std::uint8_t* asdu, std::size_t length,
     if (st == IEC104_ERR_UNSUPPORTED) {
         // Unknown type, or a type the strict profile rejects: negative mirror
         // with cause 44 (docs/02_Technik_und_Quellen.md, "Übertragungsursachen").
-        answer(asdu, length, kCotUnknownType, true);
+        // This answer, too, counts for the limit (E14).
+        if (!overloaded(header)) {
+            answer(asdu, length, kCotUnknownType, true);
+        }
         return true;
     }
     if (st != IEC104_OK) {

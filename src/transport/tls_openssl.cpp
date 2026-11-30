@@ -260,6 +260,14 @@ class OpenSslSession final : public TlsSession {
         if (size == 0U) {
             return IEC104_OK;
         }
+        if (renegotiating()) {
+            // TLS 1.2: application data of the peer that arrives before its
+            // handshake answer is accepted only inside SSL_read; a write would
+            // drive the handshake and fail on it. It would also send data before
+            // the new peer certificate is pinned. Read until the handshake is done.
+            want_ = POLLIN;
+            return IEC104_ERR_WOULD_BLOCK;
+        }
         ERR_clear_error();
         const int ok = SSL_write_ex(ssl_.get(), data, size, &written);
         const int e = ok == 1 ? SSL_ERROR_NONE : SSL_get_error(ssl_.get(), 0);
@@ -271,6 +279,11 @@ class OpenSslSession final : public TlsSession {
     }
 
     [[nodiscard]] short poll_events() const noexcept override { return want_; }
+
+    [[nodiscard]] bool renegotiating() const noexcept override {
+        return SSL_renegotiate_pending(ssl_.get()) == 1 ||
+               (handshakes_ > 0U && SSL_in_init(ssl_.get()) == 1);
+    }
 
     [[nodiscard]] bool has_buffered_input() const noexcept override {
         return SSL_has_pending(ssl_.get()) == 1;

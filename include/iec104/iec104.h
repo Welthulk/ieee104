@@ -222,7 +222,9 @@ typedef enum iec104_close_reason {
     IEC104_CLOSE_UNEXPECTED_FRAME = 9,  /**< Frame not allowed in the current state or role. */
     IEC104_CLOSE_SOCKET_ERROR = 10,     /**< A socket operation failed. */
     IEC104_CLOSE_TLS = 11,              /**< TLS handshake failed or TLS error (see on_security). */
-    /** Output not taken: the peer sends faster than it reads the answers. Since 1.1. */
+    /** Internal output buffer of the connection full (output not taken by the transport).
+     *  A peer that sends faster than it reads is slowed down (no reading while the answers
+     *  wait), not disconnected. Since 1.1. */
     IEC104_CLOSE_OVERFLOW = 12
 } iec104_close_reason;
 
@@ -627,7 +629,8 @@ typedef struct iec104_link_stats {
     uint64_t
         commands_accepted; /**< Server: accepted by on_command. Client: confirmed or executed. */
     uint64_t commands_rejected;  /**< Server: rejected by on_command. Client: negative answer. */
-    uint64_t commands_discarded; /**< Server: older than the maximum command delay.
+    uint64_t commands_discarded; /**< Server: time tag invalid or beyond the maximum command
+                                      delay (past or future, max_command_delay_ms).
                                       Client: no confirmation or termination in time. */
     uint64_t negative_answers;   /**< Server: sent. Client: received. */
     uint32_t send_queue;         /**< Server: ASDUs waiting for the window. Client: 0. */
