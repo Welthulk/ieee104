@@ -183,7 +183,14 @@ julia julia/gui/iec104_gui.jl [port] [adresse] [lib60870]   # im Binärpaket; im
 
 Dann im Browser `http://localhost:8080` öffnen. Kommt unter WSL der Windows-Browser nicht an `localhost` heran: `bash gui.sh 8080 0.0.0.0` (Binärpaket) und die angezeigte Adresse der WSL öffnen.
 
-Lauscht die GUI nicht nur auf 127.0.0.1 (z. B. `0.0.0.0`), verlangt sie einen Zugangsschlüssel: Die Startzeile zeigt die Adresse mit `?k=<schlüssel>`, nur damit öffnet sich die Seite. Der Schlüssel ist bei jedem Start neu; einen festen setzt die Umgebungsvariable `IEC104_GUI_KEY`. Wer die Adresse mit Schlüssel hat, kann über die GUI Befehle senden – nicht weitergeben.
+Lauscht die GUI nicht nur auf 127.0.0.1 (z. B. `0.0.0.0`), verlangt sie einen Zugangsschlüssel. Die Startzeilen zeigen die fertigen Adressen zum Kopieren:
+
+```text
+Zugang nur mit Schlüssel: http://localhost:8080/?k=3f9c…
+  von anderen Rechnern: http://172.20.14.5:8080/?k=3f9c…
+```
+
+Die `localhost`-Adresse gilt auf diesem Rechner, unter WSL auch im Windows-Browser. Der Schlüssel ist bei jedem Start neu; ein noch offener Tab mit dem alten Schlüssel bekommt keine Daten mehr (rote Meldung oben), dann die neue Adresse öffnen. Einen festen Schlüssel setzt die Umgebungsvariable `IEC104_GUI_KEY`, z. B. `export IEC104_GUI_KEY=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')` vor dem Start. Wer die Adresse mit Schlüssel hat, kann über die GUI Befehle senden – nicht weitergeben.
 
 | Bereich | Funktionen |
 | --- | --- |

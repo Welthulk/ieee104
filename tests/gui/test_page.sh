@@ -64,7 +64,7 @@ case "${PIPESTATUS[0]}" in
     *) RC=1 ;;
 esac
 # Das GUI-Programm darf im Terminal nichts melden (z. B. gescheiterte Anfragen).
-if grep -q -v -e '^IEC 104 Test-GUI ' -e '^Zugang nur mit Schlüssel: ' "$WORK/gui.log"; then
+if grep -q -v -e '^IEC 104 Test-GUI ' -e '^Zugang nur mit Schlüssel: ' -e '^  von anderen Rechnern: ' "$WORK/gui.log"; then
     echo "FEHLER: Ausgabe der GUI im Terminal:" >&2
     cat "$WORK/gui.log" >&2
     RC=1

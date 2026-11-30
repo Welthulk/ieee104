@@ -47,7 +47,7 @@ Reiter „Prüfstand“ mit Teststation als Gegenstelle: Befehle mit Laufzeiten 
 
 ### Zwei Wege (Wegeredundanz)
 
-![Prüfstand mit zwei Wegen zu Station A und B: Weg 1 getrennt, Weg 2 stumm geschaltet, Reihe ohne fehlende Werte](docs/bilder/test_gui_wege.png)
+![Prüfstand mit zwei Wegen zu Station A und B: Weg 1 getrennt, Weg 2 stumm geschaltet, zwei Reihen ohne fehlende Werte](docs/bilder/test_gui_wege.png)
 
 Die Leitstelle hält zwei Wege zu zwei Stationen mit demselben Prozess. Verwendet wird nur der führende Weg; fällt er aus, übernimmt der andere und liefert nach, was in der Zwischenzeit kam. Hier wurde Weg 1 getrennt (sofort umgeschaltet) und danach Weg 2 stumm geschaltet (umgeschaltet nach t3 + t1, 15 Werte nachgeliefert). Die Reihenprüfung zeigt: 66 gesendet, 66 zugestellt, 0 fehlend. Ablauf zum Nachmachen: `docs/07_Julia.md`, Abschnitt 7.6; Verfahren: `docs/06_Anleitung.md`, „Zwei Wege“.
 

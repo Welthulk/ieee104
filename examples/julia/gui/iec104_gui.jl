@@ -1365,8 +1365,8 @@ function handle(sock)
                    (startswith(path, "/api/") ? get(headers, "x-iec104-key", "") :
                     get(parse_query(query), "k", "")) != ACCESS_KEY[]
                 ("403 Forbidden", "text/plain; charset=utf-8",
-                 "Zugriff verweigert: Zugangsschlüssel fehlt; die vollständige Adresse steht " *
-                 "beim Start der GUI im Terminal\n")
+                 "Zugriff verweigert: Zugangsschlüssel fehlt oder ist veraltet (GUI neu gestartet?). " *
+                 "Die Adresse mit Schlüssel steht beim Start der GUI im Terminal\n")
             else
                 route(String(path), parse_query(query))
             end
@@ -1391,6 +1391,18 @@ end
 
 # --- Main ----------------------------------------------------------------------------
 
+"IPv4 addresses under which other computers reach a GUI listening on @p address (at most 3)."
+function reachable_addresses(address)
+    is_loopback(address) && return String[]   # key forced by IEC104_GUI_KEY: no other computer
+    address != "0.0.0.0" && return [address]
+    found = try
+        [string(a) for a in getipaddrs(IPv4) if !is_loopback(string(a))]
+    catch
+        String[]
+    end
+    return isempty(found) ? ["<Adresse dieses Rechners>"] : first(found, 3)
+end
+
 function main(port = 8080, address = "127.0.0.1", lib60870 = "")
     GUI_ADDRESS[] = address
     ACCESS_KEY[] = get(ENV, "IEC104_GUI_KEY", "")
@@ -1405,7 +1417,12 @@ function main(port = 8080, address = "127.0.0.1", lib60870 = "")
     println("IEC 104 Test-GUI (Library ", IEC104.version(), "): http://localhost:$(GUI_PORT[])")
     if !isempty(ACCESS_KEY[])
         # Other computers can reach it: only with the key (the GUI can send commands).
-        println("Zugang nur mit Schlüssel: http://<Adresse dieses Rechners>:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
+        # Ready to copy: localhost (this computer, also the Windows browser under WSL)
+        # and the addresses under which other computers reach it.
+        println("Zugang nur mit Schlüssel: http://localhost:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
+        for a in reachable_addresses(address)
+            println("  von anderen Rechnern: http://$a:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
+        end
     end
     flush(stdout)   # scripts wait for this line
     note("GUI gestartet, Library " * IEC104.version())
