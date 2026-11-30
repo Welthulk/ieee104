@@ -149,6 +149,13 @@ async function main() {
   api.faultAuto(); await sleep(500); await tick('zufällig an');
   const autoText = els['fstate'].textContent;
   v('fauto').checked = false; api.faultAuto(); await sleep(3000); await tick('zufällig aus');
+  // Renaming a running series: the typed name survives the refreshes and goes out with Starten.
+  v('sname1').value = 'Anlage 1'; await tick('Reihe läuft');
+  v('sname2').value = 'Anlage Zwei'; await sleep(1200); await tick('Name getippt');
+  const typedKept = v('sname2').value === 'Anlage Zwei';
+  api.seriesAct(2, 'start'); await sleep(800); await tick('Reihe 2 neu');
+  const renamed = /^Anlage Zwei \(IOA 9001, 70 ms\) läuft/.test(els['series2'].textContent);
+  v('sname2').value = 'Anlage 2'; api.seriesAct(2, 'start'); await sleep(800);
   api.seriesAct(1, 'stop'); api.seriesAct(2, 'stop'); await sleep(1500); await tick('Reihe aus');
   print('Wege: ' + els['pathstate'].textContent + '; zufällig: ' + autoText + '; Reihen: ' + els['series1'].textContent +
         ' | ' + els['series2'].textContent);
@@ -182,10 +189,12 @@ async function main() {
   expect(/^läuft, Startwert 7, \d+ Störungen$/.test(autoText), 'zufällige Störungen mit Startwert');
   for (const [nr, name] of [[1, 'Anlage 1'], [2, 'Anlage 2']]) {
     const t = els['series' + nr].textContent;
-    const m = t.match(new RegExp('^' + name + ' angehalten: gesendet (\\d+), zugestellt (\\d+), fehlend 0, doppelt \\d+, unterwegs \\d+$'));
+    const m = t.match(new RegExp('^' + name + ' \\(IOA 900' + (nr - 1) + ', ' + (nr === 1 ? 50 : 70) +
+                                 ' ms\\) angehalten: gesendet (\\d+), zugestellt (\\d+), fehlend 0, doppelt \\d+, unterwegs \\d+$'));
     expect(m && Number(m[2]) > 0, 'Reihe ' + nr + ' mit Namen, zugestellt > 0, ohne fehlende Werte: „' + t + '“');
   }
   expect(pointShown, 'Datenpunkt aus den Feldern in der Tabelle der Station (IOA 2002 mit Text)');
+  expect(typedKept && renamed, 'laufende Reihe umbenannt: Name bleibt im Feld und gilt nach Starten');
   expect((els['paths'].innerHTML.match(/<tr/g) || []).length === 2, 'Tabelle mit zwei Wegen');
   expect(els['cstate'].textContent === 'Datenübertragung läuft', 'Leitstelle mit Datenübertragung');
   expect(/^27 von 27 bestanden$|^26 von 26 bestanden$/.test(els['tstate'].textContent), 'Selbsttest bestanden');

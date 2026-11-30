@@ -9,7 +9,7 @@ Julia ruft die C-Schnittstelle direkt mit `ccall` auf. Es gibt kein Paket zu ins
 Binärpaket `iec104-<version>-linux-x86_64.zip` entpacken, dann:
 
 ```bash
-cd iec104-1.1.1-linux-x86_64
+cd iec104-1.1.2-linux-x86_64
 julia julia/server.jl 2404 &             # Station 1, Messwert IOA 100, steigt jede Sekunde
 julia julia/client.jl 127.0.0.1 2404     # Generalabfrage, danach drei spontane Werte
 ```
@@ -190,7 +190,7 @@ Zugang nur mit Schlüssel: http://localhost:8080/?k=3f9c…
   von anderen Rechnern: http://172.20.14.5:8080/?k=3f9c…
 ```
 
-Die `localhost`-Adresse gilt auf diesem Rechner, unter WSL auch im Windows-Browser. Der Schlüssel ist bei jedem Start neu; ein noch offener Tab mit dem alten Schlüssel bekommt keine Daten mehr (rote Meldung oben), dann die neue Adresse öffnen. Einen festen Schlüssel setzt die Umgebungsvariable `IEC104_GUI_KEY`, z. B. `export IEC104_GUI_KEY=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')` vor dem Start. Wer die Adresse mit Schlüssel hat, kann über die GUI Befehle senden – nicht weitergeben.
+Die `localhost`-Zeile erscheint, wenn die GUI auf 127.0.0.1 oder allen Adressen lauscht; sie gilt auf diesem Rechner, unter WSL meist auch im Windows-Browser. Geht sie dort nicht, die Zeile „von anderen Rechnern“ nehmen. Der Schlüssel ist bei jedem Start neu; ein noch offener Tab mit dem alten Schlüssel bekommt keine Daten mehr (rote Meldung oben), dann die neue Adresse öffnen. Einen festen Schlüssel setzt die Umgebungsvariable `IEC104_GUI_KEY`, z. B. `export IEC104_GUI_KEY=$(od -An -tx1 -N8 /dev/urandom | tr -d ' \n')` vor dem Start. Wer die Adresse mit Schlüssel hat, kann über die GUI Befehle senden – nicht weitergeben.
 
 | Bereich | Funktionen |
 | --- | --- |

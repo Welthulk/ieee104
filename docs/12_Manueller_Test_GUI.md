@@ -16,7 +16,7 @@ Alle Befehle in diesem Dokument tippt man in ein **Terminal**: unter Linux ein T
 | V2 | Terminal | Binärpaket entpacken: `cd ~ && unzip iec104-<version>-linux-x86_64.zip` | Liegt das Zip unter Windows, z. B. im Ordner Downloads: `unzip /mnt/c/Users/<name>/Downloads/iec104-<version>-linux-x86_64.zip` |
 | V3 | Terminal | `cd ~/iec104-<version>-linux-x86_64 && bash pruefen.sh` | jede Zeile „ok“, auch „Julia ab 1.10“ und „Library aus Julia ladbar“ |
 | V4 | Terminal | `bash gui.sh 8080 127.0.0.1` | Die GUI läuft, solange das Fenster offen ist; Startzeile „IEC 104 Test-GUI (Library …): http://localhost:8080“. Beenden mit Strg+C |
-| V5 | Browser | `http://localhost:8080` öffnen; war die Seite schon offen, einmal F5 | Erreicht der Windows-Browser die GUI nicht: in V4 `bash gui.sh 8080 0.0.0.0` und die Adresse aus der Zeile „Zugang nur mit Schlüssel: http://localhost:8080/?k=…“ öffnen |
+| V5 | Browser | `http://localhost:8080` öffnen; war die Seite schon offen, einmal F5 | Erreicht der Windows-Browser die GUI nicht: in V4 `bash gui.sh 8080 0.0.0.0` und die Adresse aus der Zeile „Zugang nur mit Schlüssel: http://localhost:8080/?k=…“ öffnen; geht auch die nicht, die Zeile „von anderen Rechnern: …“ |
 
 Für Block G (fremde Leitstelle lib60870) liegt lib60870 gebaut im Repo unter `testgegenstelle/lib60870-C`. `gui.sh` findet es dort selbst, wenn das Binärpaket unter `dist/` des Repos liegt, ebenso unter `lib60870/lib60870-C` neben dem Paketordner oder neben dem Repo; sonst in V4 den Ordner angeben: `bash gui.sh 8080 127.0.0.1 <ordner>/lib60870-C`. Beim Start steht „Gegenstelle lib60870: …“ oder „Ohne lib60870“. Ohne lib60870 entfällt Block G, der Selbsttest zeigt Schritt 27 als übersprungen.
 

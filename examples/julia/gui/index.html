@@ -469,13 +469,25 @@ function showPaths(ps, se) {
   for (const r of se) {
     const sv = document.getElementById('series' + r.nr);
     if (!sv) continue;
-    // Name of the series from the GUI, unless the user is typing or typed another one.
-    const nm = document.getElementById('sname' + r.nr);
-    if (document.activeElement !== nm && (r.on || nm.value === 'Reihe ' + r.nr)) nm.value = r.name;
-    sv.textContent = r.sent || r.on ? `${r.name} ${r.on ? 'läuft' : 'angehalten'}: gesendet ${r.sent}, ` +
+    // Name, IOA and period from the GUI (after a reload, from a second tab), but
+    // never over what the user typed and has not started yet.
+    syncField('sname' + r.nr, r.name);
+    syncField('sioa' + r.nr, r.ioa);
+    syncField('sms' + r.nr, r.ms);
+    sv.textContent = r.sent || r.on ? `${r.name} (IOA ${r.ioa}, ${r.ms} ms) ${r.on ? 'läuft' : 'angehalten'}: gesendet ${r.sent}, ` +
       `zugestellt ${r.delivered}, fehlend ${r.missing}, doppelt ${r.dup}, unterwegs ${r.pending}` : '';
     sv.className = r.missing ? 'neg' : 'hint';
   }
+}
+// Field value last taken from the GUI, per field id: a field that still shows it is
+// untouched and follows the GUI; one the user changed keeps the user's text.
+const synced = {};
+function syncField(id, value) {
+  const el = document.getElementById(id);
+  const val = String(value);
+  if (!(id in synced)) synced[id] = el.value;   // the default of the page counts as untouched
+  if (document.activeElement !== el && el.value === synced[id]) el.value = val;
+  if (el.value === val) synced[id] = val;
 }
 // Series check nr 1 or 2: start (with name, IOA, period), stop, counters to 0.
 function seriesAct(nr, what) {

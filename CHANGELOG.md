@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.1.2 (30.11.2026)
+
+- Test-GUI: Mit Zugangsschlüssel nennt die Startzeile die fertige Adresse zum Kopieren (`http://localhost:8080/?k=…`) und die Adressen für andere Rechner.
+- Ein veralteter Schlüssel nach einem Neustart der GUI wird als solcher gemeldet.
+- Reihen: Name, IOA und Takt folgen nach dem Neuladen der Seite der GUI; eine laufende Reihe lässt sich umbenennen; die Statuszeile nennt IOA und Takt.
+
 ## 1.1.1 (30.11.2026)
 
 - Test-GUI: zwei unabhängige Reihen im Prüfstand, je mit eigenem Namen, eigener IOA und eigenem Takt (z. B. die Lebenszähler zweier Anlagen).

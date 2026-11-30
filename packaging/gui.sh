@@ -38,12 +38,11 @@ fi
 PORT="${1:-8080}"
 ADDR="${2:-127.0.0.1}"
 command -v julia > /dev/null 2>&1 || { echo "Julia fehlt (bash pruefen.sh)"; exit 1; }
-if [ "$ADDR" = 127.0.0.1 ]; then
+if [ "$ADDR" = 127.0.0.1 ] && [ -z "${IEC104_GUI_KEY:-}" ]; then
     echo "Test-GUI startet. Im Browser öffnen: http://localhost:$PORT"
 else
-    IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-    echo "Test-GUI startet auf $ADDR, von anderen Rechnern erreichbar: nur mit Zugangsschlüssel."
-    echo "Die vollständige Adresse (…/?k=…) erscheint gleich; Rechner: ${IP:-<adresse dieses Rechners>}"
+    echo "Test-GUI startet auf $ADDR, nur mit Zugangsschlüssel. Die Adressen zum Kopieren"
+    echo "erscheinen gleich in der Zeile \"Zugang nur mit Schlüssel: http://…/?k=…\"."
 fi
 echo "Bereit ist sie, sobald die Zeile \"IEC 104 Test-GUI ...\" erscheint (Strg-C beendet)."
 if [ -n "$LIB60870" ]; then

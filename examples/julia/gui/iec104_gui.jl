@@ -1391,16 +1391,27 @@ end
 
 # --- Main ----------------------------------------------------------------------------
 
-"IPv4 addresses under which other computers reach a GUI listening on @p address (at most 3)."
+"Addresses under which other computers reach a GUI listening on @p address (at most 3)."
 function reachable_addresses(address)
     is_loopback(address) && return String[]   # key forced by IEC104_GUI_KEY: no other computer
-    address != "0.0.0.0" && return [address]
+    address in ("0.0.0.0", "::") || return [address]
     found = try
         [string(a) for a in getipaddrs(IPv4) if !is_loopback(string(a))]
     catch
         String[]
     end
     return isempty(found) ? ["<Adresse dieses Rechners>"] : first(found, 3)
+end
+
+"Host part of a URL: an IPv6 address in brackets."
+url_host(a) = occursin(':', a) ? "[$a]" : a
+
+"Start lines with the access key, ready to copy (localhost only where the GUI listens there)."
+function access_lines(address, port, key)
+    urls = String[]
+    (is_loopback(address) || address in ("0.0.0.0", "::")) && push!(urls, "http://localhost:$port/?k=$key")
+    append!(urls, ["http://$(url_host(a)):$port/?k=$key" for a in reachable_addresses(address)])
+    return [(k == 1 ? "Zugang nur mit Schlüssel: " : "  von anderen Rechnern: ") * u for (k, u) in enumerate(urls)]
 end
 
 function main(port = 8080, address = "127.0.0.1", lib60870 = "")
@@ -1419,10 +1430,7 @@ function main(port = 8080, address = "127.0.0.1", lib60870 = "")
         # Other computers can reach it: only with the key (the GUI can send commands).
         # Ready to copy: localhost (this computer, also the Windows browser under WSL)
         # and the addresses under which other computers reach it.
-        println("Zugang nur mit Schlüssel: http://localhost:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
-        for a in reachable_addresses(address)
-            println("  von anderen Rechnern: http://$a:$(GUI_PORT[])/?k=$(ACCESS_KEY[])")
-        end
+        foreach(println, access_lines(address, GUI_PORT[], ACCESS_KEY[]))
     end
     flush(stdout)   # scripts wait for this line
     note("GUI gestartet, Library " * IEC104.version())

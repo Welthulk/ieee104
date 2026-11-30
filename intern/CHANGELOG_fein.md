@@ -1,5 +1,14 @@
 # Änderungen – ausführlich (nur intern, nicht im öffentlichen Repo)
 
+## 1.1.2 (30.11.2026)
+
+| Bereich | Änderung |
+| --- | --- |
+| Test-GUI | `access_lines()`: localhost nur bei 127.0.0.1/0.0.0.0/::, sonst die gebundene Adresse; IPv6 in Klammern; Adressen anderer Rechner aus `getipaddrs(IPv4)` (Wunsch des Nutzers: Adresszeile zum Kopieren) |
+| Test-GUI | Felder der Reihen folgen der GUI nur, solange der Nutzer sie nicht geändert hat (`syncField`); Statuszeile mit IOA und Takt; 403-Text bei veraltetem Schlüssel |
+| Paket | gui.sh verweist bei Schlüssel (auch IEC104_GUI_KEY auf 127.0.0.1) auf die Startzeile |
+| Prüfung | Workflow wf_ec7011be-4ee: 3 Linsen, 10 Befunde, 9 bestätigt (Namensfeld überschrieben, IOA/Takt nicht übernommen, localhost-Zeile bei fester Adresse tot, IPv6 ohne Klammern, gui.sh/README/docs) – alle behoben; Seitentest prüft Umbenennen |
+
 ## 1.1.1 (30.11.2026)
 
 | Bereich | Änderung |
