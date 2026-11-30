@@ -281,11 +281,18 @@ act "client/path?nr=$L&fault=close"
 wait_state 10 "Umschaltung nach Trennen" 0 '"paths":\{"count":2,"leading":[12],"switches":1,'
 sleep 1
 act 'series?do=stop'
-wait_state 5 "Reihe nach Zurücksetzen ohne Fehlende" 0 '"series":\{"on":false,[^}]*"missing":0,"dup":[0-9]+,"pending":0\}'
+wait_state 5 "Reihe nach Zurücksetzen ohne Fehlende" 0 '"series":\[\{"nr":1,"name":"Reihe 1","on":false,[^}]*"missing":0,"dup":[0-9]+,"pending":0\}'
 # Review G1: a value far beyond the sent numbers (e.g. from a foreign station) is ignored.
 act 'server/point?type=13&ioa=9000&value=100000000000'
 sleep 1
-wait_state 5 "Reihe ignoriert fremde große Werte" 0 '"series":\{"on":false,[^}]*"missing":0,'
+wait_state 5 "Reihe ignoriert fremde große Werte" 0 '"series":\[\{"nr":1,[^}]*"on":false,[^}]*"missing":0,'
+# Zweite Reihe mit eigenem Namen und eigener IOA; dieselbe IOA wie Reihe 1 wird abgelehnt.
+act_rejected 'series?nr=2&do=start&ioa=9000&ms=50' 'gehört schon zur anderen Reihe'
+act 'series?nr=2&do=start&ioa=9001&ms=50&name=Anlage%202'
+sleep 1
+act 'series?nr=2&do=stop'
+wait_state 5 "zweite Reihe mit Namen, zugestellt, ohne Fehlende" 0 \
+    '\{"nr":2,"name":"Anlage 2","on":false,"ioa":9001,"ms":50,"sent":[1-9][0-9]*,"delivered":[1-9][0-9]*,"missing":0,'
 S3="$(last_seq)"
 act 'client/stop'
 wait_state 10 "STOPDT auf beiden Wegen ohne Umschaltung" "$S3" \

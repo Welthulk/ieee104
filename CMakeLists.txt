@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(iec104
-    VERSION 1.1.0
+    VERSION 1.1.1
     DESCRIPTION "IEC 60870-5-104 library (C++17 core, C API)"
     LANGUAGES C CXX)
 
@@ -392,6 +392,11 @@ if(IEC104_BUILD_TESTS AND BUILD_SHARED_LIBS)
                 COMMAND ${PROJECT_SOURCE_DIR}/tests/gui/test_page.sh $<TARGET_FILE:iec104>)
             set_tests_properties(Julia.GuiPage PROPERTIES TIMEOUT 300
                 ENVIRONMENT "${_gui_env};GJS=${IEC104_GJS}")
+            # The same with an access key, as when the GUI listens on 0.0.0.0 (WSL).
+            add_test(NAME Julia.GuiPageKey
+                COMMAND ${PROJECT_SOURCE_DIR}/tests/gui/test_page.sh $<TARGET_FILE:iec104>)
+            set_tests_properties(Julia.GuiPageKey PROPERTIES TIMEOUT 300
+                ENVIRONMENT "${_gui_env};GJS=${IEC104_GJS};PAGE_KEY=1")
         endif()
         if(IEC104_LIB60870_DIR)
             get_filename_component(_lib60870 "${IEC104_LIB60870_DIR}" ABSOLUTE BASE_DIR "${PROJECT_SOURCE_DIR}")

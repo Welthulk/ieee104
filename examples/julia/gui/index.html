@@ -200,12 +200,22 @@ Test GUI of the IEC 104 library; served by iec104_gui.jl.
     <span id="fstate" class="hint"></span>
   </div>
   <div class="row">
-    <label>Reihe IOA<input id="sioa" class="m" value="9000"></label>
-    <label>Takt ms<input id="sms" class="s" value="200"></label>
-    <label>&nbsp;<button class="main" onclick="act('series', {do: 'start', ioa: v('sioa'), ms: v('sms')})">Reihe starten</button></label>
-    <label>&nbsp;<button onclick="act('series', {do: 'stop'})">Anhalten</button></label>
-    <label>&nbsp;<button onclick="act('series', {do: 'reset'})">Zähler auf 0</button></label>
-    <span id="series" class="hint"></span>
+    <label title="Frei wählbar, z. B. der Lebenszähler einer Anlage">Reihe 1: Name<input id="sname1" class="m" value="Reihe 1"></label>
+    <label>IOA<input id="sioa1" class="m" value="9000"></label>
+    <label>Takt ms<input id="sms1" class="s" value="200"></label>
+    <label>&nbsp;<button class="main" onclick="seriesAct(1, 'start')">Starten</button></label>
+    <label>&nbsp;<button onclick="seriesAct(1, 'stop')">Anhalten</button></label>
+    <label>&nbsp;<button onclick="seriesAct(1, 'reset')">Zähler auf 0</button></label>
+    <span id="series1" class="hint"></span>
+  </div>
+  <div class="row">
+    <label title="Frei wählbar, z. B. der Lebenszähler einer Anlage">Reihe 2: Name<input id="sname2" class="m" value="Reihe 2"></label>
+    <label>IOA<input id="sioa2" class="m" value="9001"></label>
+    <label>Takt ms<input id="sms2" class="s" value="200"></label>
+    <label>&nbsp;<button class="main" onclick="seriesAct(2, 'start')">Starten</button></label>
+    <label>&nbsp;<button onclick="seriesAct(2, 'stop')">Anhalten</button></label>
+    <label>&nbsp;<button onclick="seriesAct(2, 'reset')">Zähler auf 0</button></label>
+    <span id="series2" class="hint"></span>
   </div>
   <p class="hint">Führend ist der Weg, dessen Meldungen die Leitstelle verwendet; der andere läuft mit und
     puffert. „trennen“ beendet die Verbindung (sofort bemerkt), „stumm“ lässt den Weg schweigen wie eine
@@ -456,10 +466,22 @@ function showPaths(ps, se) {
   if (document.activeElement !== fa) fa.checked = ps.auto;
   document.getElementById('fstate').textContent =
     ps.auto ? `läuft, Startwert ${ps.seed}, ${ps.faults} Störungen` : (ps.seed ? `zuletzt Startwert ${ps.seed}` : '');
-  const sv = document.getElementById('series');
-  sv.textContent = se.sent || se.on ? `${se.on ? 'läuft' : 'angehalten'}: gesendet ${se.sent}, ` +
-    `zugestellt ${se.delivered}, fehlend ${se.missing}, doppelt ${se.dup}, unterwegs ${se.pending}` : '';
-  sv.className = se.missing ? 'neg' : 'hint';
+  for (const r of se) {
+    const sv = document.getElementById('series' + r.nr);
+    if (!sv) continue;
+    // Name of the series from the GUI, unless the user is typing or typed another one.
+    const nm = document.getElementById('sname' + r.nr);
+    if (document.activeElement !== nm && (r.on || nm.value === 'Reihe ' + r.nr)) nm.value = r.name;
+    sv.textContent = r.sent || r.on ? `${r.name} ${r.on ? 'läuft' : 'angehalten'}: gesendet ${r.sent}, ` +
+      `zugestellt ${r.delivered}, fehlend ${r.missing}, doppelt ${r.dup}, unterwegs ${r.pending}` : '';
+    sv.className = r.missing ? 'neg' : 'hint';
+  }
+}
+// Series check nr 1 or 2: start (with name, IOA, period), stop, counters to 0.
+function seriesAct(nr, what) {
+  const p = {nr, do: what};
+  if (what === 'start') Object.assign(p, {name: v('sname' + nr), ioa: v('sioa' + nr), ms: v('sms' + nr)});
+  act('series', p);
 }
 function listenStart(live) {
   act('listen/start', {path: v('lpath'), port: v('lport'), live, image: checked('limage')});

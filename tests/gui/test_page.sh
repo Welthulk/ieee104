@@ -40,7 +40,10 @@ cleanup() {
 trap cleanup EXIT
 
 : > "$WORK/gui.log"   # exists before the loop below reads it
-IEC104_LIB="$LIB" IEC104_LIB60870="" IEC104_GUI_LISTE="$WORK/werteliste.tsv" "$JULIA" --startup-file=no \
+# PAGE_KEY=1: the GUI requires an access key (as on 0.0.0.0); the page gets it from ?k=.
+KEY=""
+[ "${PAGE_KEY:-0}" = 1 ] && KEY="$(od -An -tx1 -N8 /dev/urandom | tr -d " \n")"
+IEC104_GUI_KEY="$KEY" IEC104_LIB="$LIB" IEC104_LIB60870="" IEC104_GUI_LISTE="$WORK/werteliste.tsv" "$JULIA" --startup-file=no \
     "$ROOT/examples/julia/gui/iec104_gui.jl" 0 127.0.0.1 ${LIB60870:+"$LIB60870"} < /dev/null > "$WORK/gui.log" 2>&1 &
 GPID=$!
 PORT=""
@@ -51,7 +54,7 @@ for _ in $(seq 1 1200); do
     sleep 0.25
 done
 [ -n "$PORT" ] || { echo "GUI meldet keinen Port" >&2; exit 1; }
-"$GJS" "$ROOT/tests/gui/test_page.js" "$ROOT/examples/julia/gui/index.html" "$PORT"
+"$GJS" "$ROOT/tests/gui/test_page.js" "$ROOT/examples/julia/gui/index.html" "$PORT" $KEY
 RC=$?
 # Inline-Handler zusätzlich in echtem WebKit, wenn es ein Display gibt (sonst übersprungen).
 "$GJS" "$ROOT/tests/gui/test_handlers_webkit.js" "$ROOT/examples/julia/gui/index.html" 2>&1 | grep -v '^libEGL'
@@ -61,7 +64,7 @@ case "${PIPESTATUS[0]}" in
     *) RC=1 ;;
 esac
 # Das GUI-Programm darf im Terminal nichts melden (z. B. gescheiterte Anfragen).
-if grep -q -v '^IEC 104 Test-GUI ' "$WORK/gui.log"; then
+if grep -q -v -e '^IEC 104 Test-GUI ' -e '^Zugang nur mit Schlüssel: ' "$WORK/gui.log"; then
     echo "FEHLER: Ausgabe der GUI im Terminal:" >&2
     cat "$WORK/gui.log" >&2
     RC=1

@@ -10,7 +10,8 @@
 # random. A second test station ("Station B") carries the same points as the
 # first ("Station A"), so that both paths can run inside the GUI. The series
 # check proves that no value is lost: both stations send a running number,
-# the controlling station counts what it delivers.
+# the controlling station counts what it delivers. Two independent series
+# (own name, IOA and period) stand e.g. for the live counters of two plants.
 #
 # Like everything else of the GUI: callbacks only store, the poll task calls
 # path_poll() between two polls of the library.
@@ -34,21 +35,29 @@ mutable struct PathTest
     rng::Xoshiro
     next::Float64
     faults::Int
-    # Series check: running number on one IOA of both stations
-    series_on::Bool
-    series_ioa::UInt32
-    series_ms::Int
-    series_next::Float64
-    series_sent::Int
-    series_seen::BitSet
-    series_dup::Int
-    series_max::Int
-    series_base::Int             # numbers up to here were sent before the last reset
-    series_switches::Int         # switch-overs before the last reset
 end
 
-const PATHS = PathTest(1, 0, false, C_NULL, Dict(), "ab", false, false, 5.0, 15.0, 0, Xoshiro(0), 0.0, 0,
-                       false, 9000, 200, 0.0, 0, BitSet(), 0, 0, 0, 0)
+const PATHS = PathTest(1, 0, false, C_NULL, Dict(), "ab", false, false, 5.0, 15.0, 0, Xoshiro(0), 0.0, 0)
+
+"Series check: a running number on one IOA of both stations, counted by the controlling station."
+mutable struct Series
+    nr::Int
+    name::String                 # label on the page, chosen by the user
+    on::Bool
+    ioa::UInt32
+    ms::Int
+    next::Float64
+    sent::Int
+    seen::BitSet
+    dup::Int
+    max::Int
+    base::Int                    # numbers up to here were sent before the last reset
+    switches::Int                # switch-overs before the last reset
+end
+Series(nr, ioa) = Series(nr, "Reihe $nr", false, ioa, 200, 0.0, 0, BitSet(), 0, 0, 0, 0)
+
+const SERIES = [Series(1, 9000), Series(2, 9001)]
+const SERIES_NAME_MAX = 40
 const PATH_RECONNECT_MS = 2000   # the GUI shows a lost path coming back soon
 const FAULT_TEXT = Dict(:close => "getrennt", :silent => "stumm geschaltet", :restore => "freigegeben")
 
@@ -83,20 +92,25 @@ function cb_path(::Ptr{Cvoid}, e::Ptr{PathSwitch})::Cvoid
     return nothing
 end
 
-"Value of the series IOA delivered to the controlling station (called by cb_client_object)."
+"Value of a series IOA delivered to the controlling station (called by cb_client_object)."
 function series_seen(ioa, cause, value)
+    for r in SERIES
+        ioa == r.ioa && series_count(r, cause, value)
+    end
+end
+
+function series_count(r::Series, cause, value)
     # Only numbers the own stations sent: a foreign station (or a huge value)
     # can neither break the callback (Int overflow) nor grow the BitSet.
-    PATHS.series_sent > 0 || return
-    (ioa == PATHS.series_ioa && cause == 3 && isinteger(value) &&
-     1 <= value <= PATHS.series_sent) || return
+    r.sent > 0 || return
+    (cause == 3 && isinteger(value) && 1 <= value <= r.sent) || return
     n = Int(value)
-    n > PATHS.series_base || return   # sent before the last reset
-    if n in PATHS.series_seen
-        PATHS.series_dup += 1
+    n > r.base || return   # sent before the last reset
+    if n in r.seen
+        r.dup += 1
     else
-        push!(PATHS.series_seen, n)
-        PATHS.series_max = max(PATHS.series_max, n)
+        push!(r.seen, n)
+        r.max = max(r.max, n)
     end
 end
 
@@ -207,14 +221,21 @@ end
 
 next_gap() = PATHS.min_s + rand(PATHS.rng) * (PATHS.max_s - PATHS.min_s)
 
-"Series check: start (running number from 1), stop or reset the counters."
+"Series check of series @p nr (1 or 2): start (running number from 1), stop or reset the counters."
 function gui_series(p)
+    nr = p_int(p, "nr", 1)
+    1 <= nr <= length(SERIES) || throw(ArgumentError("Reihe 1 oder 2"))
+    r = SERIES[nr]
     what = p_str(p, "do")
     if what == "start"
-        ioa = p_int(p, "ioa", 9000)
+        ioa = p_int(p, "ioa", Int(r.ioa))
         ms = p_int(p, "ms", 200)
+        name = String(strip(p_str(p, "name")))
         1 <= ioa <= 16777215 || throw(ArgumentError("IOA 1…16777215"))
         20 <= ms <= 60000 || throw(ArgumentError("Takt 20…60000 ms"))
+        length(name) <= SERIES_NAME_MAX || throw(ArgumentError("Name höchstens $SERIES_NAME_MAX Zeichen"))
+        any(o -> o !== r && o.ioa == ioa && (o.on || o.sent > 0), SERIES) &&
+            throw(ArgumentError("IOA $ioa gehört schon zur anderen Reihe; andere IOA wählen"))
         GUI.server != C_NULL || throw(ArgumentError("erst die Station starten (Reiter „Station“)"))
         old = get(GUI.points, UInt32(ioa), nothing)
         old !== nothing && old.type != 13 &&
@@ -226,40 +247,44 @@ function gui_series(p)
             end
             GUI.points[UInt32(ioa)] = o
         end
-        PATHS.series_sent = 0   # a new series starts at 1
-        series_reset()
-        PATHS.series_ioa = UInt32(ioa)
-        PATHS.series_ms = ms
-        PATHS.series_next = time()
-        PATHS.series_on = true
-        note("Reihenprüfung: Station(en) senden IOA $ioa = 1, 2, 3 … alle $ms ms" *
+        r.name = isempty(name) ? "Reihe $nr" : name
+        r.sent = 0   # a new series starts at 1
+        series_reset(r)
+        r.ioa = UInt32(ioa)
+        r.ms = ms
+        r.next = time()
+        r.on = true
+        note("$(r.name): Station(en) senden IOA $ioa = 1, 2, 3 … alle $ms ms" *
              (PATHS.server_b != C_NULL ? " (A und B)" : " (nur A)");
              explain = "Die Leitstelle zählt, welche Nummern sie zustellt: fehlend muss 0 bleiben, " *
                        "doppelt ist um eine Umschaltung herum erlaubt.")
     elseif what == "stop"
-        PATHS.series_on = false
-        note("Reihenprüfung angehalten: " * series_summary())
+        r.on = false
+        note("$(r.name) angehalten: " * series_summary(r))
     elseif what == "reset"
-        series_reset()
+        series_reset(r)
     else
         throw(ArgumentError("do: start, stop oder reset"))
     end
 end
 
 "Counters to 0; the numbers go on, so that numbers still on the way are not miscounted."
-function series_reset()
-    PATHS.series_base = PATHS.series_sent
-    empty!(PATHS.series_seen)
-    PATHS.series_dup = 0
-    PATHS.series_max = PATHS.series_sent
-    PATHS.series_switches = PATHS.switches
+function series_reset(r::Series)
+    r.base = r.sent
+    empty!(r.seen)
+    r.dup = 0
+    r.max = r.sent
+    r.switches = PATHS.switches
 end
 
-series_sent() = PATHS.series_sent - PATHS.series_base
-series_missing() = PATHS.series_max - PATHS.series_base - length(PATHS.series_seen)
-series_summary() = "gesendet $(series_sent()), zugestellt $(length(PATHS.series_seen)), " *
-                   "fehlend $(series_missing()), doppelt $(PATHS.series_dup), " *
-                   "Umschaltungen $(max(0, PATHS.switches - PATHS.series_switches))"
+series_sent(r::Series) = r.sent - r.base
+series_missing(r::Series) = r.max - r.base - length(r.seen)
+series_summary(r::Series) = "gesendet $(series_sent(r)), zugestellt $(length(r.seen)), " *
+                            "fehlend $(series_missing(r)), doppelt $(r.dup), " *
+                            "Umschaltungen $(max(0, PATHS.switches - r.switches))"
+
+"Stops every series (station gone, error in the poll task)."
+series_stop_all() = foreach(r -> r.on = false, SERIES)
 
 # --- Poll (called by the poll task of the GUI) ----------------------------------------------
 
@@ -267,19 +292,20 @@ function path_poll()
     PATHS.server_b != C_NULL && server_poll(PATHS.server_b, 0)
     now = time()
     # Series: the next number to both stations.
-    if PATHS.series_on && now >= PATHS.series_next
+    for r in SERIES
+        r.on && now >= r.next || continue
         if GUI.server == C_NULL
-            PATHS.series_on = false
-            note("Reihenprüfung angehalten: Station beendet")
-        else
-            PATHS.series_sent += 1
-            o = Object(13, PATHS.series_ioa, Float64(PATHS.series_sent))
-            for (s, _) in stations_for_update(true)
-                server_update(s, GUI.server_station, o)   # buffered while no connection is started
-            end
-            GUI.points[PATHS.series_ioa] = o
-            PATHS.series_next = max(PATHS.series_next + PATHS.series_ms / 1000, now - 1)
+            r.on = false
+            note("$(r.name) angehalten: Station beendet")
+            continue
         end
+        r.sent += 1
+        o = Object(13, r.ioa, Float64(r.sent))
+        for (s, _) in stations_for_update(true)
+            server_update(s, GUI.server_station, o)   # buffered while no connection is started
+        end
+        GUI.points[r.ioa] = o
+        r.next = max(r.next + r.ms / 1000, now - 1)
     end
     # Random faults.
     if PATHS.auto && now >= PATHS.next
@@ -334,10 +360,16 @@ function paths_json(io)
         end
     end
     print(io, "],\"auto\":", PATHS.auto, ",\"seed\":", PATHS.seed, ",\"faults\":", PATHS.faults,
-          "},\"series\":{\"on\":", PATHS.series_on, ",\"ioa\":", PATHS.series_ioa, ",\"ms\":",
-          PATHS.series_ms, ",\"sent\":", series_sent(), ",\"delivered\":",
-          length(PATHS.series_seen), ",\"missing\":", series_missing(), ",\"dup\":", PATHS.series_dup,
-          ",\"pending\":", PATHS.series_sent - PATHS.series_max, '}')
+          "},\"series\":[")
+    for (k, r) in enumerate(SERIES)
+        k > 1 && print(io, ',')
+        print(io, "{\"nr\":", r.nr)
+        jfield(io, "name", r.name)
+        print(io, ",\"on\":", r.on, ",\"ioa\":", r.ioa, ",\"ms\":", r.ms, ",\"sent\":",
+              series_sent(r), ",\"delivered\":", length(r.seen), ",\"missing\":", series_missing(r),
+              ",\"dup\":", r.dup, ",\"pending\":", r.sent - r.max, '}')
+    end
+    print(io, ']')
 end
 
 "Station B and the target of value changes, inside the server object of the state."

@@ -1,5 +1,14 @@
 # Änderungen – ausführlich (nur intern, nicht im öffentlichen Repo)
 
+## 1.1.1 (30.11.2026)
+
+| Bereich | Änderung |
+| --- | --- |
+| Test-GUI | Zwei Reihen (Wunsch des Nutzers: Lebenszähler SpPS 1/2, öffentlich neutral „Reihe 1/2“, Name frei eintragbar): `SERIES`-Array in paths.jl, `/api/series?nr=`, State `series` als Liste, gleiche IOA für beide Reihen abgelehnt |
+| Test | test_page.js reicht die Kopfzeilen der Seite durch, legt einen Datenpunkt über die Felder an und startet beide Reihen über die Knöpfe; `Julia.GuiPageKey` mit Schlüssel; test_gui.sh prüft Reihe 2 |
+| Hinweis | „Nichts aktualisiert sich“ beim Nutzer (WSL, 0.0.0.0) hier nicht nachstellbar; Seite mit und ohne Schlüssel getestet. Verdacht: Tab mit altem Schlüssel nach Neustart |
+| Build | `IEC104_BUILD_EXAMPLES` bei den Optionen (Interop-Test schon beim ersten Konfigurieren) |
+
 ## 1.1.0 (30.11.2026)
 
 Aufgabe TASK-013, Befunde aus `intern/06_Review_2026-11-30.md` und `intern/07_Review_1.0.3.md`; Einzelbewertung und bewusst Offenes in der Aufgabe.

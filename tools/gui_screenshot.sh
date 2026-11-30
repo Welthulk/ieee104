@@ -130,13 +130,15 @@ api 'server/point?type=1&ioa=1001&value=1'
 # Kurze Timer: ein stummer Weg fällt nach t3 + t1 = 3 s auf.
 api "client/connect?host=127.0.0.1&port=$PA&port2=$PB&station=1&auto=1&t1=2&t2=1&t3=1"
 sleep 2
-api 'series?do=start&ioa=9000&ms=200'
+api 'series?nr=1&do=start&ioa=9000&ms=200&name=Anlage%201'
+api 'series?nr=2&do=start&ioa=9001&ms=500&name=Anlage%202'
 sleep 3
 api 'client/path?nr=1&fault=close'      # sofort bemerkt: Weg 2 übernimmt
 sleep 4
 api 'client/path?nr=2&fault=silent'     # erst nach t3 + t1: Weg 1 übernimmt mit Nachlauf
 sleep 6
-api 'series?do=stop'
+api 'series?nr=1&do=stop'
+api 'series?nr=2&do=stop'
 sleep 1
 # Unter Telegramme nur die Ereignisse (Umschaltungen, Störungen), keine Rahmen.
 shot pruef test_gui_wege.png "document.getElementById('showframes').checked = false; renderLog();"

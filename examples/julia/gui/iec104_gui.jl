@@ -497,7 +497,7 @@ function gui_client_connect(p)
     PATHS.auto = false
     PATHS.switches = 0
     PATHS.ever_led = false
-    PATHS.series_switches = 0
+    foreach(r -> r.switches = 0, SERIES)
     PATHS.count = 1   # until connect_paths succeeded
     cfg = LinkConfig()
     for (k, f) in (("t0", :t0_ms), ("t1", :t1_ms), ("t2", :t2_ms), ("t3", :t3_ms))
@@ -1427,7 +1427,8 @@ function main(port = 8080, address = "127.0.0.1", lib60870 = "")
         try
             path_poll()
         catch e
-            PATHS.auto = PATHS.series_on = false
+            PATHS.auto = false
+            series_stop_all()
             note("Wege/Reihenprüfung angehalten: " * error_text(e, "/api/client", Dict{String,String}());
                  kind = "warning")
         end

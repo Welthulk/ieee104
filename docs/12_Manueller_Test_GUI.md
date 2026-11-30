@@ -150,7 +150,7 @@ Wichtig: ✎ in einer Zeile kopiert die Werte nur in die **Eingabezeile über de
 | --- | --- | --- | --- | --- |
 | K1 | Reiter „Station“: Port 2404, Port Station B 2405, „Starten“ | Kopfzeile „Port 2404 und 2405 (B), Station 1“ | Station B hat dieselben Datenpunkte wie A | |
 | K2 | Prüfstand: Port 2404, Weg 2 Port 2405; unter „Timer …“ t1 = 2, t3 = 1; „Verbinden“ | „Wege und Reihenprüfung“: „Weg 1 führend, 0 Umschaltungen“, Tabelle mit zwei Zeilen, beide „Datenübertragung läuft“ | Der erste gestartete Weg führt, der andere läuft mit | |
-| K3 | „Reihe starten“ (IOA 9000, 200 ms) | Zeile darunter: gesendet und zugestellt steigen, fehlend 0 | Beide Stationen senden 1, 2, 3 … | |
+| K3 | Reihe 1 „Starten“ (IOA 9000, 200 ms), danach Reihe 2 „Starten“ (IOA 9001) | je Reihe eine Zeile: gesendet und zugestellt steigen, fehlend 0 | Beide Stationen senden je Reihe 1, 2, 3 …; die zwei Reihen sind unabhängig, z. B. die Lebenszähler zweier Anlagen | |
 | K4 | Weg 1 „trennen“ | sofort „Weg 2 führend, 1 Umschaltungen“; unter Telegramme „Umschaltung auf Weg 2 … nachgeliefert …“; nach 2 s Weg 1 wieder „läuft mit“; fehlend 0 | Ein Abbruch wird sofort bemerkt | |
 | K5 | Weg 2 „stumm“ | etwa 3 s nichts, dann Umschaltung auf Weg 1 mit „nachgeliefert“ > 0; fehlend 0 | Ein schweigender Weg fällt erst nach t3 + t1 auf; was in der Zeit fehlte, liefert Weg 1 nach | |
 | K6 | „zufällig stören“ mit 2 bis 5 s, eine Minute laufen lassen, dann Haken weg | Störungen und Umschaltungen im Protokoll mit Startwert; fehlend 0, doppelt evtl. > 0 | Doppelte um eine Umschaltung sind erlaubt, Verluste nicht | |

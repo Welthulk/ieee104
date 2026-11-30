@@ -9,7 +9,7 @@ Julia ruft die C-Schnittstelle direkt mit `ccall` auf. Es gibt kein Paket zu ins
 Binärpaket `iec104-<version>-linux-x86_64.zip` entpacken, dann:
 
 ```bash
-cd iec104-1.1.0-linux-x86_64
+cd iec104-1.1.1-linux-x86_64
 julia julia/server.jl 2404 &             # Station 1, Messwert IOA 100, steigt jede Sekunde
 julia julia/client.jl 127.0.0.1 2404     # Generalabfrage, danach drei spontane Werte
 ```
@@ -348,13 +348,13 @@ Nur dort mithören, wo es erlaubt ist.
 
 Zwei Wege heißt: Die Leitstelle ist mit zwei Stationen verbunden, die denselben Prozess melden (z. B. zwei Vorrechner einer Anlage). Sie verwendet die Meldungen nur eines Wegs, des **führenden**; der andere **läuft mit**. Fällt der führende Weg aus, übernimmt der andere, ohne dass Meldungen fehlen. Die GUI spielt beide Stationen selbst (Station A und Station B), deshalb braucht man zum Ausprobieren kein Gerät.
 
-Damit man sieht, dass beim Umschalten nichts fehlt, gibt es die **Reihe**: Beide Stationen senden auf IOA 9000 die Zahlen 1, 2, 3, … (alle 200 ms eine). Die Leitstelle zählt, welche Zahlen bei ihr ankommen. Fehlt eine, steht unter „fehlend“ eine Zahl größer 0.
+Damit man sieht, dass beim Umschalten nichts fehlt, gibt es die **Reihe**: Beide Stationen senden auf IOA 9000 die Zahlen 1, 2, 3, … (alle 200 ms eine). Die Leitstelle zählt, welche Zahlen bei ihr ankommen. Fehlt eine, steht unter „fehlend“ eine Zahl größer 0. Es gibt zwei solche Reihen mit eigener IOA (9000, 9001), eigenem Takt und frei wählbarem Namen, z. B. für die Lebenszähler zweier Anlagen.
 
 | Nr | Tun | Sehen |
 | --- | --- | --- |
 | 1 | Reiter „Station und lib60870“: Port `2404`, Port Station B `2405`, „Starten“ | Kopfzeile „Port 2404 und 2405 (B), Station 1“ |
 | 2 | Reiter „Prüfstand“: Port `2404`; „Weg 2: Port“ `2405`; „Timer, Fenster, Befehle, TLS“ aufklappen, t1 = `2`, t3 = `1`; „Verbinden“ | Bereich „Wege und Reihenprüfung“: zwei Zeilen, beide „Datenübertragung läuft“; Weg 1 „führend“, Weg 2 „läuft mit“ |
-| 3 | im selben Bereich „Reihe starten“ | Zeile rechts daneben: „läuft: gesendet …, zugestellt …, fehlend 0“; die Zahlen steigen |
+| 3 | im selben Bereich bei Reihe 1 „Starten“; auf Wunsch auch Reihe 2 (eigene IOA, z. B. 9001). Den Namen jeder Reihe kann man frei eintragen, z. B. den Lebenszähler einer Anlage | Zeile rechts daneben: „Reihe 1 läuft: gesendet …, zugestellt …, fehlend 0“; die Zahlen steigen |
 | 4 | in der Zeile von Weg 1 „trennen“ | sofort: Weg 2 „führend“, oben rechts „1 Umschaltungen“; nach 2 s ist Weg 1 wieder da und „läuft mit“; fehlend bleibt 0 |
 | 5 | in der Zeile von Weg 2 (jetzt führend) „stumm“ | etwa 3 s passiert nichts (der Weg schweigt, die Library merkt es erst über t3 und t1), dann führt Weg 1; Spalte „nachgeliefert“ von Weg 1 steigt; fehlend bleibt 0 |
 | 6 | „Anhalten“ | „angehalten: gesendet N, zugestellt N, fehlend 0“ |

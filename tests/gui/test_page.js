@@ -15,7 +15,7 @@
 const ByteArray = imports.byteArray;
 const System = imports.system;
 const GLib = imports.gi.GLib;
-const [htmlPath, port] = ARGV;
+const [htmlPath, port, accessKey] = ARGV;   // key: GUI started with IEC104_GUI_KEY
 const html = ByteArray.toString(GLib.file_get_contents(htmlPath)[1]);
 const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
 const errors = [];
@@ -67,7 +67,7 @@ URLSearchParams.prototype.toString = function () {
   return Object.entries(this.o).map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&');
 };
 globalThis.isSecureContext = true;   // in gjs, window is the global object itself
-globalThis.location = {hash: "", search: "", href: "http://localhost/"};
+globalThis.location = {hash: "", search: accessKey ? "?k=" + accessKey : "", href: "http://localhost/"};
 globalThis.navigator = {clipboard: {writeText: async t => { globalThis.clipboard = t; }}};
 globalThis.alert = t => { globalThis.lastAlert = t; };
 globalThis.confirm = () => true;
@@ -76,9 +76,11 @@ globalThis.Blob = function (parts) { this.parts = parts; };
 let timers = [];
 globalThis.setTimeout = (f, ms) => { timers.push(f); return timers.length; };
 globalThis.setInterval = () => 0;
-globalThis.fetch = async (url) => {
+globalThis.fetch = async (url, init = {}) => {
+  // Exactly the headers the page sends (X-IEC104-GUI, and X-IEC104-Key with a key).
+  const headers = Object.entries(init.headers || {}).flatMap(([k, v]) => ['-H', k + ': ' + v]);
   const [ok, out, errout, status] = GLib.spawn_sync(null, ['curl', '-sS', '--max-time', '10', '-w', '\n%{http_code}',
-    '-H', 'X-IEC104-GUI: 1', 'http://127.0.0.1:' + port + url], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    ...headers, 'http://127.0.0.1:' + port + url], null, GLib.SpawnFlags.SEARCH_PATH, null);
   const text = ByteArray.toString(out);
   const i = text.lastIndexOf('\n');
   const body = text.slice(0, i), code = Number(text.slice(i + 1));
@@ -105,7 +107,7 @@ for (const n of handlerNames) {
 
 let api;
 try {
-  api = new Function(script + '\n;return {refresh, act, connect, sendCommand, listAdd, listEdit, pickCommand, tab, drawLog, drawImage, renderCmds, logText, saveImage, copyText, copyReport, saveReport, sendPoint, faultAuto};')();
+  api = new Function(script + '\n;return {refresh, act, connect, sendCommand, listAdd, listEdit, pickCommand, tab, drawLog, drawImage, renderCmds, logText, saveImage, copyText, copyReport, saveReport, sendPoint, faultAuto, createPoint, seriesAct};')();
 } catch (e) { err('Laden', e); }
 const sleep = ms => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return false; }));
 async function tick(where) {
@@ -124,6 +126,10 @@ async function main() {
   await api.act('server/point', {type: 1, ioa: 1001, value: 0});
   await tick('Station');
   const suggested = String(els['pioa'].value);   // next free IOA after 100 (1001 also used)
+  // A point entered in the fields of the page, as a user does it.
+  v('ptype').value = '11'; v('pioa').value = '2002'; v('pvalue').value = '412'; v('ptext').value = 'Strom L1 (A)';
+  await api.createPoint(); await sleep(300); await tick('Datenpunkt über die Felder');
+  const pointShown = /2002/.test(els['points'].innerHTML) && /Strom L1 \(A\)/.test(els['points'].innerHTML);
   const sport = (els['sstate'].textContent.match(/Port (\d+)/) || [])[1];
   const sportb = (els['sstate'].textContent.match(/und (\d+) \(B\)/) || [])[1];
   print('Station: ' + els['sstate'].textContent);
@@ -134,15 +140,18 @@ async function main() {
   print('Leitstelle: ' + els['cstate'].textContent + '; Wege: ' + els['pathstate'].textContent);
   const twoPaths = /^Weg \d führend, 0 Umschaltungen$/.test(els['pathstate'].textContent);
   // Path redundancy: series, one path closed by hand, random faults on and off.
-  await api.act('series', {do: 'start', ioa: 9000, ms: 50}); await sleep(1000); await tick('Reihe');
+  // Two series by the buttons of the page, with names typed into the fields.
+  v('sname1').value = 'Anlage 1'; v('sms1').value = '50'; v('sname2').value = 'Anlage 2'; v('sms2').value = '70';
+  api.seriesAct(1, 'start'); await sleep(200); api.seriesAct(2, 'start'); await sleep(1000); await tick('Reihe');
   const lead = (els['pathstate'].textContent.match(/^Weg (\d)/) || [])[1];
   await api.act('client/path', {nr: lead, fault: 'close'}); await sleep(1500); await tick('Weg trennen');
   v('fmin').value = '1'; v('fmax').value = '2'; v('fseed').value = '7'; v('fauto').checked = true;
   api.faultAuto(); await sleep(500); await tick('zufällig an');
   const autoText = els['fstate'].textContent;
   v('fauto').checked = false; api.faultAuto(); await sleep(3000); await tick('zufällig aus');
-  await api.act('series', {do: 'stop'}); await sleep(1500); await tick('Reihe aus');
-  print('Wege: ' + els['pathstate'].textContent + '; zufällig: ' + autoText + '; Reihe: ' + els['series'].textContent);
+  api.seriesAct(1, 'stop'); api.seriesAct(2, 'stop'); await sleep(1500); await tick('Reihe aus');
+  print('Wege: ' + els['pathstate'].textContent + '; zufällig: ' + autoText + '; Reihen: ' + els['series1'].textContent +
+        ' | ' + els['series2'].textContent);
   print('Tabelle der Wege: ' + (els['paths'].innerHTML.match(/<tr/g) || []).length + ' Zeilen');
   v('cpick').value = String(1 * 16777216 + 6001); api.pickCommand();
   api.sendCommand(); await sleep(1500); await tick('Befehl');
@@ -171,8 +180,12 @@ async function main() {
   expect(/Umschaltungen$/.test(els['pathstate'].textContent) && !/ 0 Umschaltungen$/.test(els['pathstate'].textContent),
          'Umschaltung nach dem Trennen');
   expect(/^läuft, Startwert 7, \d+ Störungen$/.test(autoText), 'zufällige Störungen mit Startwert');
-  expect(/^angehalten: gesendet \d+, zugestellt \d+, fehlend 0, doppelt \d+, unterwegs \d+$/.test(els['series'].textContent),
-         'Reihe ohne fehlende Werte');
+  for (const [nr, name] of [[1, 'Anlage 1'], [2, 'Anlage 2']]) {
+    const t = els['series' + nr].textContent;
+    const m = t.match(new RegExp('^' + name + ' angehalten: gesendet (\\d+), zugestellt (\\d+), fehlend 0, doppelt \\d+, unterwegs \\d+$'));
+    expect(m && Number(m[2]) > 0, 'Reihe ' + nr + ' mit Namen, zugestellt > 0, ohne fehlende Werte: „' + t + '“');
+  }
+  expect(pointShown, 'Datenpunkt aus den Feldern in der Tabelle der Station (IOA 2002 mit Text)');
   expect((els['paths'].innerHTML.match(/<tr/g) || []).length === 2, 'Tabelle mit zwei Wegen');
   expect(els['cstate'].textContent === 'Datenübertragung läuft', 'Leitstelle mit Datenübertragung');
   expect(/^27 von 27 bestanden$|^26 von 26 bestanden$/.test(els['tstate'].textContent), 'Selbsttest bestanden');

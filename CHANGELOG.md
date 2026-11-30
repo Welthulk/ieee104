@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.1 (30.11.2026)
+
+- Test-GUI: zwei unabhängige Reihen im Prüfstand, je mit eigenem Namen, eigener IOA und eigenem Takt (z. B. die Lebenszähler zweier Anlagen).
+- Seitentest auch mit Zugangsschlüssel, wie unter WSL mit `0.0.0.0`.
+
 ## 1.1.0 (30.11.2026)
 
 Robuster gegen fehlerhafte oder feindliche Gegenstellen; die API ist nur ergänzt, Programme für 1.0 laufen weiter.
