@@ -1,6 +1,6 @@
 # TASK-013: Befunde des externen Reviews (Robustheit, Protokoll, Wartbarkeit)
 
-Status: in Arbeit, Start 30.11.2026 · Quelle: `intern/06_Review_2026-11-30.md` (Review gegen 0.2.0) · Module: `src/session`, `src/apci`, `src/transport`, `src/api`, `include`, `fuzz`, Build · Zielversion 1.1.0 (nur Ergänzungen der API, SONAME bleibt `.so.1`)
+Status: in Arbeit, Start 30.11.2026 · Quellen: `intern/06_Review_2026-11-30.md` (gegen 0.2.0), `intern/07_Review_1.0.3.md` (gegen 1.0.3) · Module: `src/session`, `src/apci`, `src/transport`, `src/api`, `include`, `fuzz`, Build · Zielversion 1.1.0 (nur Ergänzungen der API, SONAME bleibt `.so.1`)
 
 ## 1. Ziel
 
@@ -30,6 +30,30 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | W4 | keine Härtungs-Flags | trifft zu | `CMakeLists.txt` |
 | W5 | `iec104_client_destroy` hinter dem Konfig-Abschnitt | trifft zu | `iec104.h` |
 | W6 | `noexcept` auf allozierenden Funktionen | trifft zu | `poll_links`, `accept_pending`, `Connection::init` |
+
+## 2b. Zweites Review (gegen 1.0.3): offene Punkte
+
+| # | Befund | Plan |
+| --- | --- | --- |
+| C3 | `iec104_config_load()` vertraut `group_count`/`path_count` des Aufrufers | Zähler vor Gebrauch auf das Maximum begrenzen |
+| M1 | Fingerabdruck mit falschem Format + `verify_peer = 0`: kein Pin | Format vor dem `verify_peer`-Zweig prüfen; Server: Fingerabdruck ohne Prüfung ablehnen |
+| M2 | Client prüft den Namen der Station nur mit `peer_name` | Default: Host aus connect als Name (Adresse als IP); Warnung, wenn weder Name noch Pin |
+| M5 | `delivered_` der Wegewahl unbegrenzt | Obergrenze (wie `replay_max_objects`), Zähler, Alterung schrittweise |
+| H3b | Verbindung ohne STARTDT puffert Ereignisse | Puffer einer eigenen Gruppe erst ab dem ersten STARTDT |
+| M6 | Gruppe für jede Adresse ohne TLS | Warnung bei `add_group`, Doku |
+| L6b | Hören ohne Adresse nur IPv4 | Dual-Stack (`::` mit IPV6_V6ONLY = 0), sonst IPv4 |
+| L7 | Pin nach Renegotiation nicht erneut geprüft; Passwort im Speicher | Pin nach jedem Handshake; Passwort nach dem Laden löschen |
+| L9 | Select je Verbindung | Doku |
+| C2 | empfangene ungültige Zeiten ohne `invalid` | `invalid = 1` setzen, wenn ein Feld außerhalb liegt |
+| C5 | 31. Februar | `iec104_time_check()` prüft den Kalender |
+| C7 | `#`/`;` mitten im Wert | Kommentar nur am Zeilenanfang oder nach Leerraum |
+| G1 | GUI-Reihenprüfung mit großen Werten | nur bei laufender Reihe, nur Nummern bis gesendet + Rand |
+| G2 | GUI ohne Anmeldung auf 0.0.0.0 | Zugangsschlüssel in der URL, sobald nicht 127.0.0.1 |
+| G3/G7 | keine Prüfsummen | `SHA256SUMS` im Binärpaket und in `testgegenstelle/` |
+| G4 | pcapng-Zeitstempel | Bereich prüfen |
+| G6 | Julia `server_listen` ohne Adresse lauscht überall | Default 127.0.0.1 |
+| G9 | `make_test_certs.sh` ohne umask | `umask 077` |
+| CI | keine CI-Datei | `.gitlab-ci.yml` (Tests, ASan, clang-tidy, Fuzz kurz) |
 
 ## 3. Festlegungen (Vorschlag, in `docs/05` als E13 ff.)
 
