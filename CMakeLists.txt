@@ -20,6 +20,7 @@ option(IEC104_WARNINGS_AS_ERRORS   "Treat warnings as errors (library code)"  ON
 option(IEC104_ENABLE_CLANG_TIDY    "Run clang-tidy while compiling"           OFF)
 option(IEC104_BUILD_SELFTEST       "Build the self-test programs"             ON)
 option(IEC104_TLS                  "TLS support with OpenSSL 3.x"             ON)
+option(IEC104_BUILD_EXAMPLES       "Build the examples (examples/)"           ON)
 option(IEC104_FETCH_GTEST          "Fetch GoogleTest from GitHub if not installed" ON)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -334,7 +335,6 @@ endif()
 # ---------------------------------------------------------------------------
 # Examples
 # ---------------------------------------------------------------------------
-option(IEC104_BUILD_EXAMPLES "Build the examples (examples/)" ON)
 if(IEC104_BUILD_EXAMPLES AND NOT IEC104_BUILD_FUZZERS)
     add_subdirectory(examples)
     if(IEC104_BUILD_TESTS AND NOT IEC104_ENABLE_SANITIZERS)
