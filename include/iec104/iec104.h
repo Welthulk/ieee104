@@ -77,9 +77,9 @@ extern "C" {
 /** @brief Major version of this header. Incompatible API changes increment it. */
 #define IEC104_VERSION_MAJOR 1
 /** @brief Minor version of this header. Compatible additions increment it. */
-#define IEC104_VERSION_MINOR 0
+#define IEC104_VERSION_MINOR 1
 /** @brief Patch version of this header. Fixes without API change increment it. */
-#define IEC104_VERSION_PATCH 3
+#define IEC104_VERSION_PATCH 0
 
 /**
  * @brief Default TCP port of an IEC 60870-5-104 connection without TLS.
@@ -340,7 +340,8 @@ typedef struct iec104_time {
     uint8_t second;       /**< 0..59. */
     uint16_t millisecond; /**< 0..999. */
     uint8_t day_of_week;  /**< 1..7, 0 = not used. */
-    uint8_t invalid;      /**< 1 = IV, the time is not valid. */
+    uint8_t invalid;      /**< 1 = IV, the time is not valid: set by the peer, or (since 1.1)
+                               by the library when a received field fails iec104_time_check(). */
     uint8_t summer_time;  /**< 1 = SU, summer (daylight saving) time. */
 } iec104_time;
 
@@ -361,12 +362,15 @@ IEC104_API int64_t iec104_time_to_unix_ms(const iec104_time* time) IEC104_NOEXCE
  *        month 1..12, day 1..31, hour 0..23, minute 0..59, second 0..59,
  *        millisecond 0..999, day of week 0..7). Since 1.1.
  *
+ * The day must exist in its month (no 31 February; 29 February only in leap
+ * years). The day of week is not compared with the date.
+ *
  * Received times (on_object, on_command, e.g. a clock synchronization) are
- * passed on as they came; the library does not reject them. An application
- * that uses such a time checks it with this function first.
+ * not rejected: the library passes them on, with invalid = 1 if a field fails
+ * this check (see iec104_time::invalid).
  *
  * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE
- *         if a field is out of range. Calendar validity (31 February) is not checked.
+ *         if a field is out of range or the day does not exist.
  */
 IEC104_API iec104_status iec104_time_check(const iec104_time* time) IEC104_NOEXCEPT;
 
@@ -711,7 +715,8 @@ IEC104_API size_t iec104_server_connection_count(const iec104_server* server) IE
  *
  * @param server The server.
  * @param max    1..65535.
- * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE for 0.
+ * @return IEC104_OK; IEC104_ERR_INVALID_ARGUMENT for NULL; IEC104_ERR_OUT_OF_RANGE for 0
+ *         and above 65535.
  */
 IEC104_API iec104_status iec104_server_set_max_connections(iec104_server* server,
                                                            uint32_t max) IEC104_NOEXCEPT;
@@ -733,7 +738,11 @@ typedef struct iec104_server_options {
     /** Cause of initialization sent with type 70, default 0 (local power switch on). */
     uint8_t cause_of_init;
     /** Maximum age in ms of a command with time tag (58..64, 107) against the server's
-     *  UTC clock; older commands are discarded without answer. 0 (default) = no check. */
+     *  UTC clock; older commands are discarded without answer, and since 1.1 also
+     *  commands whose time tag lies more than this in the future (E16 in
+     *  docs/05_Normfragen_und_Festlegungen.md). Needs a controlling station that
+     *  sends UTC: with local time ahead of UTC by more than this, every
+     *  time-tagged command is discarded. 0 (default) = no check. */
     uint32_t max_command_delay_ms;
     /** Event buffer of a connection without configured redundancy groups (see
      *  iec104_server_add_group()): events while the connection is stopped, and

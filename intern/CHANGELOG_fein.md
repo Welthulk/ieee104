@@ -1,5 +1,28 @@
 # Änderungen – ausführlich (nur intern, nicht im öffentlichen Repo)
 
+## 1.1.0 (30.11.2026)
+
+Aufgabe TASK-013, Befunde aus `intern/06_Review_2026-11-30.md` und `intern/07_Review_1.0.3.md`; Einzelbewertung und bewusst Offenes in der Aufgabe.
+
+| Bereich | Änderung |
+| --- | --- |
+| Station | Antwortwarteschlange hart begrenzt (`kQueueLimit` 10000), Überlast einmal gemeldet; eine GA/CI je Verbindung und Station (E14); Befehl mit mehreren Objekten oder SQ = 1 negativ, Ursache 7/9/5 bzw. 45 (E13); Zukunfts-Zeitmarke verworfen (E16); nicht kodierbarer Punkt beim Anlegen abgelehnt, GA überspringt nur ihn |
+| Server-API | `iec104_server_set_max_connections()` (Default 16); EMFILE/ENFILE: Annehmen 1 s ausgesetzt; `IEC104_MAX_SEND_OBJECTS`; `server_send` alles oder nichts; `server_update` prüft vor dem Abbild |
+| Link | Gegendruck (`input_room()`, kein POLLIN bei vollem Ausgabepuffer, 64 KiB je Runde TCP); `IEC104_CLOSE_OVERFLOW` |
+| APCI | STARTDT während StopPending: strikt Fehler, tolerant Abbruch des Stopps (E15) |
+| API allgemein | `IEC104_NOEXCEPT` an allen 65 Funktionen; Poll aus Callback → `WRONG_STATE`; `iec104_time_check()` mit Kalender; empfangene ungültige Zeiten `invalid = 1`; float-Bereich geprüft |
+| TLS | Fingerabdruck immer geprüft (auch ohne `verify_peer`), Server mit Pin ohne Prüfung abgelehnt; Client prüft Connect-Namen per Default (`peer_name = "*"` aus); Pin nach Renegotiation; Passwort nach Laden gelöscht |
+| Konfiguration | `from_chars` statt `strtod`; Kommentar nur am Zeilenanfang oder nach Leerraum; `group_count`/`path_count` begrenzt |
+| Wegewahl | `delivered_` höchstens 100 000 Punkte, Alterung in Reihenfolge |
+| Transport | Lauschen ohne Adresse: Dual-Stack; Adressen der Gruppen in Normalform; Warnung bei Gruppe für jede Adresse ohne TLS |
+| Codec/Wartbarkeit | `codec/type_ids.hpp`, Typ- und Ursachennummern an einer Stelle, Tests gegen die Typtabelle |
+| Build | Härtung (stack-protector-strong, FORTIFY=2 außer Debug/Sanitizer, RELRO/NOW, `_GLIBCXX_ASSERTIONS` in Debug), Option `IEC104_HARDENING`; CI-Vorlage `tools/ci/gitlab-ci.yml` |
+| Fuzz | `fuzz_station` (Sitzung mit Zustand) |
+| Test-GUI | Zugangsschlüssel außerhalb 127.0.0.1 (`?k=`, `IEC104_GUI_KEY`); Reihenprüfung nur eigene Nummern; pcapng-Zeitstempel begrenzt; Teststation mit TLS; Pfade mit `~` |
+| Julia | `server_listen` Default 127.0.0.1; `server_set_tls`; `GC.@preserve` bei TLS-Aufrufen |
+| Paket/Werkzeug | SHA256SUMS im Binärpaket und in `testgegenstelle/`; `make_test_certs.sh` mit umask 077; feste Stände beim Klonen (lib60870 v2.4.1, AFL++ v4.40c); `safe.directory` nur für den Quellordner; C-Beispiele prüfen Rückgaben |
+| Doku | docs/05 E13–E16; docs/06 Grenzen und Regeln; docs/13 TLS ausprobieren (Wunsch des Nutzers) mit Test `Julia.GuiTls`; docs/07 Zugangsschlüssel; Featureliste, Bilder |
+
 ## 1.0.3 (30.11.2026)
 
 | Bereich | Änderung |

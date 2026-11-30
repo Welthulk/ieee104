@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(iec104
-    VERSION 1.0.3
+    VERSION 1.1.0
     DESCRIPTION "IEC 60870-5-104 library (C++17 core, C API)"
     LANGUAGES C CXX)
 
@@ -203,10 +203,17 @@ if(IEC104_BUILD_TESTS)
         tests/test_session.cpp
         tests/test_tcp_loopback.cpp
         tests/test_tls.cpp
+        tests/test_tls_session.cpp
         tests/test_type_table.cpp
         tests/test_values.cpp)
     # Tests use the internal C++ headers directly (sans-I/O, no network)
     target_include_directories(iec104_tests PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/tools)
+    if(IEC104_ENABLE_SANITIZERS)
+        # This test calls virtual functions of objects made inside the library,
+        # which is built without RTTI: UBSan cannot check their dynamic type.
+        set_source_files_properties(tests/test_tls_session.cpp PROPERTIES
+            COMPILE_OPTIONS "-fno-sanitize=vptr")
+    endif()
     # Reference data (captures of foreign implementations), read at run time
     target_compile_definitions(iec104_tests PRIVATE
         IEC104_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data")

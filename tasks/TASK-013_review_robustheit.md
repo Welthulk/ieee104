@@ -1,6 +1,6 @@
 # TASK-013: Befunde des externen Reviews (Robustheit, Protokoll, Wartbarkeit)
 
-Status: in Arbeit, Start 30.11.2026 · Quellen: `intern/06_Review_2026-11-30.md` (gegen 0.2.0), `intern/07_Review_1.0.3.md` (gegen 1.0.3) · Module: `src/session`, `src/apci`, `src/transport`, `src/api`, `include`, `fuzz`, Build · Zielversion 1.1.0 (nur Ergänzungen der API, SONAME bleibt `.so.1`)
+Status: erledigt 30.11.2026 (Lieferung 1.1.0) · Quellen: `intern/06_Review_2026-11-30.md` (gegen 0.2.0), `intern/07_Review_1.0.3.md` (gegen 1.0.3) · Module: `src/session`, `src/apci`, `src/transport`, `src/api`, `include`, `fuzz`, Build · Zielversion 1.1.0 (nur Ergänzungen der API, SONAME bleibt `.so.1`)
 
 ## 1. Ziel
 
@@ -88,6 +88,24 @@ Die bestätigten Befunde des Reviews beheben, jeweils mit Test, der den Fehler v
 | 2 (R1, R3) | erledigt 30.11.2026: E14 (eine General-/Zählerabfrage je Verbindung und Station, sonst negativ); Warteschlange hart begrenzt, Anfragen darüber verworfen, Warnung einmal je Überlast; `iec104_server_set_max_connections()` (Default 16, darüber annehmen und schließen); EMFILE/ENFILE: Annehmen 1 s ausgesetzt. Offen: Schlüssel in der Konfigurationsdatei (bräuchte Feld in `iec104_config`, ABI) |
 | 3 (R2, W6) | erledigt 30.11.2026: `IEC104_MAX_SEND_OBJECTS` (65535) vor dem Anlegen geprüft; alle 65 C-Funktionen `IEC104_NOEXCEPT` (in C++ `noexcept`): Speichermangel endet definiert mit `std::terminate`, keine Ausnahme ohne Aufräumen in die Anwendung; Header, docs/02, docs/06 dokumentieren das; interne `noexcept` bleiben mit dieser Bedeutung |
 | 4 (R7, R9–R13, W2, W4, W5) | erledigt 30.11.2026: `server_send` alles oder nichts (Platz vorher geprüft); `iec104_time_check()`, `time_to_unix_ms` 0 bei ungültigen Feldern; Float außerhalb des float-Bereichs abgelehnt; Zukunfts-Zeitmarke verworfen (E16); STARTDT in StopPending strikt Fehler, tolerant Abbruch des Stopps (E15); `*_poll()` aus Callback → `WRONG_STATE`; DNS-Verhalten dokumentiert; `from_chars` statt `strtod`; Härtung (stack-protector, FORTIFY, RELRO/NOW, GLIBCXX_ASSERTIONS in Debug); `client_destroy` verschoben |
+| 5 (W3, zweites Review) | erledigt 30.11.2026: `fuzz/fuzz_station.cpp` (Sitzung mit Zustand: Anfragen bei vollem Fenster, Abbild-Änderungen, nicht kodierbare Punkte); fand Spiegel mit falscher Ursache (E13), behoben mit Test. Zweites Review: C2, C3, C5, C7, M1, M2, M5, M6, L6b, L7, G1, G2, G3/G7 (SHA256SUMS), G4, G6, G8, G9, G10, CI-Vorlage |
+| 6 (W1) | erledigt 30.11.2026: `codec/type_ids.hpp` (Namen, `is_command_type`, `without_time_tag`, `is_bitstring_command`); alle Schichten darauf umgestellt; Tests `TypeIds.*` prüfen jeden Namen gegen die Typtabelle |
+| 7 (Doku, Lieferung) | TLS-Station in der GUI, `docs/13_TLS_ausprobieren.md` mit Test `Julia.GuiTls`; Featureliste, Bilder, CHANGELOG, Version 1.1.0 |
+
+### Bewusst nicht geändert
+
+| # | Befund | Begründung |
+| --- | --- | --- |
+| H2 (Teil) | `noexcept` entfernen | ohne Ausnahmen im Build liefe eine Ausnahme ohne Aufräumen in die Anwendung; definierter Abbruch bei Speichermangel ist besser, dokumentiert in Header, docs/02, docs/06 |
+| H3b | Verbindung ohne STARTDT puffert Ereignisse | Zusage E10; Kosten durch das Verbindungslimit begrenzt |
+| L6 (Teil) | DNS blockiert | dokumentiert; asynchrone Auflösung wäre ein eigener Thread, gegen „kein interner Thread“ |
+| L7 (Teil) | Renegotiation beim Client standardmäßig an | IEC 62351-3 verlangt sie; Pin wird jetzt danach erneut geprüft |
+| L8 | Gruppenpuffer linear durchsucht | Puffer ist begrenzt (`replay_max_objects`); Lesbarkeit vor Performance |
+| L9 | Select je Verbindung | die Auswahl ist Zustand der Verbindung; zwei Leitstellen können denselben Punkt zugleich auswählen, `on_command` darf den zweiten ablehnen; dokumentiert in docs/06 (Regeln) |
+| C6 (Teil) | NaN/Unendlich bei Gleitkomma | im Format darstellbar und erlaubt; Werte außerhalb des float-Bereichs werden abgelehnt |
+| G5 | GUI ohne Größen- und Zeitgrenzen | Testwerkzeug, lauscht nur auf 127.0.0.1 oder mit Schlüssel |
+| Wartbarkeit | `client.cpp` groß, Hilfsfunktionen doppelt, Testhilfe `disturb_path` in der API | kein Fehler; Umbau nach 1.1.0, API-Funktion bleibt (ABI) |
+
 
 ## 6. Definition of Done
 

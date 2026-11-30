@@ -206,13 +206,23 @@ class ServerSession {
     /** @brief Number of queued entries (ASDUs and interrogation jobs). */
     [[nodiscard]] std::size_t queued() const noexcept { return queue_.size(); }
 
-    /** @brief Upper bound of the queue: for enqueue(), and requests beyond it are dropped. */
+    /** @brief Queued entries that answer requests of the peer (not enqueue(), not events). */
+    [[nodiscard]] std::size_t queued_answers() const noexcept { return answers_; }
+
+    /**
+     * @brief Upper bound for enqueue() (whole queue) and for the answers to
+     *        requests: a request is dropped while kQueueLimit answers wait.
+     *
+     * Data of the application and events of a group do not count for the
+     * answers: a station busy with its own data still answers commands.
+     */
     static constexpr std::size_t kQueueLimit = 10000;
 
   private:
     /** @brief One entry of the send queue: a ready ASDU or an interrogation job. */
     struct Item {
         std::vector<std::uint8_t> asdu; // ready ASDU (if points is empty)
+        bool answer{false};             // answer to a request of the peer (counts for answers_)
         std::uint64_t event_id{0};      // ready ASDU from the group buffer, 0 = none
         std::uint8_t ends_type{0};      // termination of an interrogation of this type, 0 = none
         std::uint16_t ends_station{0};  // ... for this station
@@ -258,6 +268,9 @@ class ServerSession {
                  const StationContext& station, CommandHandler& handler, const std::uint8_t* asdu,
                  std::size_t length);
     bool pump_job(Item& job, AsduSender& sender);
+    bool handle_request(const std::uint8_t* asdu, std::size_t length, const StationContext& station,
+                        CommandHandler& handler);
+    void pop_front();
 
     codec::AsduProfile profile_;
     std::uint8_t originator_;
@@ -265,6 +278,8 @@ class ServerSession {
     // Interrogations (type, station) whose termination is still queued: at most
     // one per station and connection (docs/05_Normfragen_und_Festlegungen.md, E14).
     std::set<std::pair<std::uint8_t, std::uint16_t>> running_;
+    std::size_t answers_{0};        // items with answer = true
+    bool answering_{false};         // handle() runs: queued items answer a request
     bool overload_reported_{false}; // overloaded() already called for this overload
     bool init_sent_{false};
     SessionStats stats_{};

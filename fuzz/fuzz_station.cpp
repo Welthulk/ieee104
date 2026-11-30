@@ -173,7 +173,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             (void)image.set(1, 15, bad, 1);
         }
         // Bounded, however the peer behaves: the limit plus what one request adds.
-        if (s.queued() > session::ServerSession::kQueueLimit + 16U) {
+        if (s.queued_answers() > session::ServerSession::kQueueLimit + 16U ||
+            s.queued() > (2U * session::ServerSession::kQueueLimit) + 16U) {
             std::abort();
         }
     }

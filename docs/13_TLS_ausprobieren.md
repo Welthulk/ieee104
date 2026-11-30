@@ -103,7 +103,7 @@ In keinem Fall kommt die Leitstelle in Betrieb, es gibt keine Werte.
 
 Bei den ersten drei Fällen meldet die Leitstelle zuerst kurz `TLS established` und erst danach den Fehler. Das ist bei TLS 1.3 so: Die Station prüft das Zertifikat der Leitstelle erst, wenn die Leitstelle ihren Teil schon abgeschlossen hat. Telegramme gehen in dieser Zeit nicht durch.
 
-Die Nummer hinter „TLS“ ist die Verbindung: 1 ist die Leitstelle, ab 2 zählt die Station ihre Verbindungen.
+Die Nummer hinter „TLS“ ist die Nummer der Verbindung. Leitstelle und Station zählen jeweils für sich ab 1; welche Seite gemeint ist, zeigt der Text der Meldung (siehe Tabelle).
 
 ## 6. Von außen nachsehen (optional)
 

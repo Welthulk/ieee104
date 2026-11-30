@@ -128,7 +128,7 @@ bool ServerSession::known_station(std::uint16_t common_address, std::uint8_t typ
 bool ServerSession::overloaded(const codec::AsduHeader& header) {
     // Bounded answer queue: a peer that sends requests faster than it
     // acknowledges the answers gets no more answers until the queue drains.
-    if (queue_.size() < kQueueLimit) {
+    if (answers_ < kQueueLimit) {
         return false;
     }
     if (!overload_reported_ && observer_ != nullptr) {
@@ -179,6 +179,17 @@ bool ServerSession::single_object(const codec::AsduHeader& header, const codec::
 
 bool ServerSession::handle(const std::uint8_t* asdu, std::size_t length,
                            const StationContext& station, CommandHandler& handler) {
+    // What the session queues while it handles a request answers it; only
+    // that counts for the overload limit. Data the application sends from a
+    // callback meanwhile (enqueue()) does not.
+    answering_ = true;
+    const bool handled = handle_request(asdu, length, station, handler);
+    answering_ = false;
+    return handled;
+}
+
+bool ServerSession::handle_request(const std::uint8_t* asdu, std::size_t length,
+                                   const StationContext& station, CommandHandler& handler) {
     const ProcessImage& image = *station.image;
     observer_ = station.observer; // used by answer() for negative answers
     codec::AsduHeader header{};
@@ -514,7 +525,12 @@ iec104_status ServerSession::enqueue(const std::uint8_t* asdu, std::size_t lengt
     if (queue_.size() >= kQueueLimit) {
         return IEC104_ERR_WOULD_BLOCK;
     }
-    push_ready({asdu, asdu + length});
+    if (length == 0U) {
+        return IEC104_OK;
+    }
+    Item item{};
+    item.asdu.assign(asdu, asdu + length); // data of the application, no answer
+    queue_.push_back(std::move(item));
     return IEC104_OK;
 }
 
@@ -554,6 +570,8 @@ void ServerSession::push_ready(std::vector<std::uint8_t> asdu) {
     }
     Item item{};
     item.asdu = std::move(asdu);
+    item.answer = answering_;
+    answers_ += answering_ ? 1U : 0U;
     queue_.push_back(std::move(item));
 }
 
@@ -573,6 +591,8 @@ void ServerSession::push_job(const codec::AsduHeader& header, std::vector<Point>
     Item item{};
     item.header = header;
     item.points = std::move(points);
+    item.answer = answering_;
+    answers_ += answering_ ? 1U : 0U;
     queue_.push_back(std::move(item));
 }
 
@@ -609,18 +629,25 @@ void ServerSession::pump(AsduSender& sender) {
             if (item.ends_type != 0U) {
                 running_.erase({item.ends_type, item.ends_station}); // interrogation complete
             }
-            queue_.pop_front();
-            if (queue_.size() < kQueueLimit / 2U) {
-                overload_reported_ = false;
-            }
+            pop_front();
             continue;
         }
         if (!pump_job(item, sender)) {
             return;
         }
         if (item.next >= item.points.size()) {
-            queue_.pop_front();
+            pop_front();
         }
+    }
+}
+
+void ServerSession::pop_front() {
+    if (queue_.front().answer) {
+        --answers_;
+    }
+    queue_.pop_front();
+    if (answers_ < kQueueLimit / 2U) {
+        overload_reported_ = false;
     }
 }
 

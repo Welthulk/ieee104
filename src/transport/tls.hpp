@@ -116,6 +116,12 @@ class TlsSession {
     [[nodiscard]] virtual short poll_events() const noexcept = 0;
 
     /**
+     * @brief true if received data waits inside the TLS session: poll() does
+     *        not report it, the caller must read again (after back-pressure).
+     */
+    [[nodiscard]] virtual bool has_buffered_input() const noexcept = 0;
+
+    /**
      * @brief Starts a key renewal: key update (TLS 1.3) or renegotiation (TLS 1.2).
      * @return IEC104_OK when started; IEC104_ERR_UNSUPPORTED if renegotiation
      *         is switched off; IEC104_ERR_IO on failure.

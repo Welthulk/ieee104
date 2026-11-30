@@ -736,6 +736,31 @@ TEST(ServerSession, AnswerQueueIsBounded) {
     EXPECT_GE(f.session.queued(), ServerSession::kQueueLimit - 1U);
 }
 
+// Rule (E14, found by the review of 1.1.0): only answers to requests count for
+// the limit. A station whose queue is full of its own data (or of group
+// events) still answers interrogations and passes commands on.
+TEST(ServerSession, OwnDataDoesNotBlockAnswers) {
+    Fixture f;
+    ASSERT_EQ(f.commands.set(1, 6000, CommandPoint{45, CommandModel::Direct, 0}), IEC104_OK);
+    f.sender.budget = 0; // nothing can be sent
+    const std::array<std::uint8_t, 10> data{13, 1, 3, 0, 1, 0, 100, 0, 0, 0};
+    while (f.session.enqueue(data.data(), data.size()) == IEC104_OK) {
+    }
+    ASSERT_EQ(f.session.queued(), ServerSession::kQueueLimit);
+    EXPECT_EQ(f.session.queued_answers(), 0U);
+
+    (void)f.session.handle(request(100, 6, 1, qoi(20)).data(), request(100, 6, 1, qoi(20)).size(),
+                           f.station(), f.handler);
+    EXPECT_GT(f.session.queued_answers(), 0U) << "interrogation dropped";
+    codec::InformationObject on{};
+    on.ioa = 6000;
+    on.sco.on = true;
+    const auto cmd = request(45, 6, 1, on);
+    (void)f.session.handle(cmd.data(), cmd.size(), f.station(), f.handler);
+    EXPECT_EQ(f.handler.commands.size(), 1U) << "command dropped";
+    EXPECT_GT(f.session.queued(), ServerSession::kQueueLimit);
+}
+
 // Rule (E13, found by fuzz_station): a request with several objects and a
 // cause that is no request (here 63) is answered with cause 45, not mirrored.
 TEST(ServerSession, SeveralObjectsWithUnknownCause) {

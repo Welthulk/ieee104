@@ -1,5 +1,27 @@
 # Änderungen
 
+## 1.1.0 (30.11.2026)
+
+Robuster gegen fehlerhafte oder feindliche Gegenstellen; die API ist nur ergänzt, Programme für 1.0 laufen weiter.
+
+- Station: Speicher und Rechenzeit bleiben begrenzt, auch wenn die Gegenstelle mit Anfragen flutet, keine Quittungen schickt oder sehr viele Verbindungen öffnet (höchstens 16, einstellbar mit `iec104_server_set_max_connections()`).
+- Befehl mit mehreren Objekten wird abgelehnt statt nur teilweise ausgeführt; eine zweite Generalabfrage während der ersten ebenso (`docs/05`, E13–E16).
+- Ein Datenpunkt mit ungültigem Wert wird beim Anlegen abgelehnt und verdrängt keine anderen aus der Generalabfrage.
+- `iec104_server_send()` sendet alles oder nichts; Zeiten und Gleitkommawerte werden auf gültige Bereiche geprüft (`iec104_time_check()`).
+- Telegramm-Schwall trennt die Verbindung nicht mehr; volle Puffer haben einen eigenen Schließgrund.
+- TLS: Die Leitstelle prüft den Namen der Station jetzt standardmäßig; Fingerabdrücke werden immer geprüft, auch nach einer Renegotiation.
+- Test-GUI: Teststation mit TLS, Zugangsschlüssel, sobald die GUI nicht nur auf 127.0.0.1 lauscht.
+- Neue Anleitung `docs/13_TLS_ausprobieren.md`.
+- Prüfsummen (`SHA256SUMS`) im Binärpaket und in `testgegenstelle/`; Library mit Härtungs-Optionen gebaut.
+
+Anders als in 1.0, bitte beim Umstieg beachten:
+
+- TLS-Leitstelle ohne `peer_name`: Das Zertifikat der Station muss die angewählte Adresse bzw. den Namen enthalten; `peer_name = "*"` schaltet das ab.
+- Höchstens 16 Verbindungen je Station, weitere werden sofort geschlossen.
+- Mit `max_command_delay_ms` werden auch Befehle verworfen, deren Zeitmarke zu weit in der Zukunft liegt; die Leitstelle muss UTC senden.
+- Lauschen ohne Adresse nimmt IPv4 und IPv6 an; IPv4-Gegenstellen erscheinen im Log als `[::ffff:a.b.c.d]`.
+- Konfigurationsdatei: `#` und `;` beginnen einen Kommentar nur am Zeilenanfang oder nach Leerraum.
+
 ## 1.0.3 (30.11.2026)
 
 - `testumgebung.sh` im Hauptordner startet die Test-GUI mit dem neuesten Paket und der Testgegenstelle.

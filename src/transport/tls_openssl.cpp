@@ -205,6 +205,10 @@ class OpenSslSession final : public TlsSession {
     /** @brief Offers @p session of an earlier connection for resumption (client). */
     void offer(SSL_SESSION* session) noexcept { (void)SSL_set_session(ssl_.get(), session); }
 
+    /** @brief Host the client connected to ("" for a server); a session is resumed only there. */
+    void set_connect_name(const std::string& name) { connect_name_ = name; }
+    [[nodiscard]] const std::string& connect_name() const noexcept { return connect_name_; }
+
     iec104_status handshake() noexcept override {
         ERR_clear_error();
         const int rc = SSL_do_handshake(ssl_.get());
@@ -257,13 +261,20 @@ class OpenSslSession final : public TlsSession {
             return IEC104_OK;
         }
         ERR_clear_error();
-        if (SSL_write_ex(ssl_.get(), data, size, &written) == 1) {
-            return IEC104_OK;
+        const int ok = SSL_write_ex(ssl_.get(), data, size, &written);
+        const int e = ok == 1 ? SSL_ERROR_NONE : SSL_get_error(ssl_.get(), 0);
+        // A renegotiation can also complete inside a write.
+        if (recheck_after_renegotiation() != IEC104_OK) {
+            return IEC104_ERR_IO;
         }
-        return io_error(SSL_get_error(ssl_.get(), 0));
+        return ok == 1 ? IEC104_OK : io_error(e);
     }
 
     [[nodiscard]] short poll_events() const noexcept override { return want_; }
+
+    [[nodiscard]] bool has_buffered_input() const noexcept override {
+        return SSL_has_pending(ssl_.get()) == 1;
+    }
 
     iec104_status renew() noexcept override {
         if (fatal_) {
@@ -288,6 +299,9 @@ class OpenSslSession final : public TlsSession {
         // Sends the key update or the renegotiation request now; the rest of
         // a renegotiation runs inside the following reads and writes.
         const int rc = SSL_do_handshake(ssl_.get());
+        if (recheck_after_renegotiation() != IEC104_OK) {
+            return IEC104_ERR_IO;
+        }
         if (rc == 1) {
             return IEC104_OK;
         }
@@ -441,6 +455,7 @@ class OpenSslSession final : public TlsSession {
     std::uint32_t checked_handshakes_{0}; // handshakes whose peer certificate was pinned
     bool renegotiation_;
     std::string fingerprint_;
+    std::string connect_name_;
     TlsFailure failure_{TlsFailure::None};
     std::string error_;
 };
@@ -496,7 +511,11 @@ class OpenSslContext final : public TlsContext {
             ERR_clear_error();
             return IEC104_ERR_INTERNAL;
         }
-        if (role_ == TlsRole::Client && cached_) {
+        session->set_connect_name(connect_name);
+        // Resumption skips the certificate and name check: offer the session
+        // only to the host it was made with, not to the next one (single
+        // connection to another station; paths have their own contexts).
+        if (role_ == TlsRole::Client && cached_ && cached_name_ == connect_name) {
             session->offer(cached_.get());
         }
         out = std::move(session);
@@ -689,6 +708,8 @@ class OpenSslContext final : public TlsContext {
         if (self == nullptr) {
             return 0;
         }
+        const auto* owner = static_cast<const OpenSslSession*>(SSL_get_app_data(ssl));
+        self->cached_name_ = owner != nullptr ? owner->connect_name() : std::string();
         self->cached_.reset(session);
         return 1; // the context owns the session now
     }
@@ -697,6 +718,7 @@ class OpenSslContext final : public TlsContext {
     TlsSettings settings_;
     SslCtxPtr ctx_;
     SslSessionPtr cached_;
+    std::string cached_name_; // connect name of the connection that made cached_
 };
 
 } // namespace

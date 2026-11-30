@@ -150,16 +150,14 @@ void Link::service(short revents, apci::TimeMs now, LinkSink& sink) noexcept {
             return;
         }
     }
-    if (tls_ != nullptr && now >= next_renewal_) {
-        renew_keys(now, sink);
-    }
-    if (tls_ != nullptr && tls_->handshakes() > handshakes_seen_) {
-        handshakes_seen_ = tls_->handshakes();
-        sink.on_tls(id_, TlsEvent::Renewal, "renegotiation complete");
-    }
+    tls_renewal(now, sink);
     conn_.tick(now);
     dispatch_events(sink);
     flush_output();
+    read_buffered_tls(now, sink);
+    if (reported_closed_) {
+        return;
+    }
     // A close of the state machine or a failed write ends the link. Output
     // queued before a protocol close (rare) has been flushed above.
     if (conn_.state() == apci::State::Closed && close_reason_ == LinkCloseReason::None) {
@@ -304,6 +302,38 @@ void Link::read_input(apci::TimeMs now, LinkSink& sink) noexcept {
         if (conn_.state() == apci::State::Closed || close_reason_ != LinkCloseReason::None) {
             return;
         }
+    }
+}
+
+void Link::tls_renewal(apci::TimeMs now, LinkSink& sink) noexcept {
+    if (tls_ == nullptr) {
+        return;
+    }
+    if (now >= next_renewal_) {
+        renew_keys(now, sink);
+    }
+    if (tls_->handshakes() > handshakes_seen_) {
+        handshakes_seen_ = tls_->handshakes();
+        sink.on_tls(id_, TlsEvent::Renewal, "renegotiation complete");
+    }
+}
+
+void Link::read_buffered_tls(apci::TimeMs now, LinkSink& sink) noexcept {
+    // TLS: read_input() stopped for back-pressure while decrypted data was left
+    // inside the TLS session. poll() never reports that data, so read it as
+    // soon as the output has drained (bounded: a record is at most 16 KiB and
+    // every round takes some of it).
+    for (int round = 0;
+         round < 8 && tls_ != nullptr && !silent_ && tls_->has_buffered_input() &&
+         close_reason_ == LinkCloseReason::None && conn_.state() != apci::State::Closed &&
+         conn_.input_room() >= codec::kApciLength;
+         ++round) {
+        read_input(now, sink);
+        if (reported_closed_) {
+            return;
+        }
+        dispatch_events(sink);
+        flush_output();
     }
 }
 

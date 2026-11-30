@@ -1,0 +1,148 @@
+/*
+ * SPDX-FileCopyrightText: 2026 SOPTIM AG
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ * Author: Udo Schmitz (SOPTIM AG)
+ * All rights reserved by SOPTIM AG.
+ */
+/**
+ * @file test_tls_session.cpp
+ * @brief TLS sessions of the transport layer, directly over a socket pair.
+ *
+ * For what the C API cannot show on 127.0.0.1 alone: which host a session is
+ * resumed for, and data waiting inside the TLS session.
+ * Certificates: test PKI of tools/make_test_certs.sh (server names localhost
+ * and 127.0.0.1). Rules: docs/06_Anleitung.md, section 7 and "Regeln".
+ */
+#include "transport/tcp.hpp"
+#include "transport/tls.hpp"
+
+#include <array>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+#include <sys/socket.h>
+
+using namespace iec104::transport;
+
+namespace {
+
+std::string cert(const std::string& name) {
+    return std::string(IEC104_TEST_CERT_DIR) + "/" + name;
+}
+
+TlsSettings settings(const std::string& name) {
+    TlsSettings s;
+    s.ca_file = cert("ca.pem");
+    s.certificate_file = cert(name + ".pem");
+    s.private_key_file = cert(name + ".key");
+    return s;
+}
+
+/** @brief A client and a server session on both ends of a socket pair. */
+struct Pair {
+    Socket a;
+    Socket b;
+    std::unique_ptr<TlsSession> client;
+    std::unique_ptr<TlsSession> server;
+
+    bool open(TlsContext& client_ctx, TlsContext& server_ctx, const std::string& connect_name) {
+        std::array<int, 2> fds{};
+        if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, fds.data()) != 0) {
+            return false;
+        }
+        a = Socket(fds[0]);
+        b = Socket(fds[1]);
+        if (client_ctx.create_session(a, connect_name, client) != IEC104_OK ||
+            server_ctx.create_session(b, "", server) != IEC104_OK) {
+            return false;
+        }
+        bool client_done = false;
+        bool server_done = false;
+        for (int i = 0; i < 1000 && !(client_done && server_done); ++i) {
+            const iec104_status c = client_done ? IEC104_OK : client->handshake();
+            const iec104_status s = server_done ? IEC104_OK : server->handshake();
+            if ((c != IEC104_OK && c != IEC104_ERR_WOULD_BLOCK) ||
+                (s != IEC104_OK && s != IEC104_ERR_WOULD_BLOCK)) {
+                return false;
+            }
+            client_done = c == IEC104_OK;
+            server_done = s == IEC104_OK;
+        }
+        return client_done && server_done;
+    }
+
+    /** @brief The server sends @p text; the client reads it (and the session tickets before it). */
+    std::string transfer(const std::string& text, std::size_t chunk = 64) {
+        std::size_t written = 0;
+        EXPECT_EQ(
+            server->write(reinterpret_cast<const std::uint8_t*>(text.data()), text.size(), written),
+            IEC104_OK);
+        std::string got;
+        std::array<std::uint8_t, 64> buf{};
+        for (int i = 0; i < 1000 && got.size() < text.size(); ++i) {
+            std::size_t n = 0;
+            if (client->read(buf.data(), std::min(chunk, buf.size()), n) == IEC104_OK) {
+                got.append(reinterpret_cast<const char*>(buf.data()), n);
+                if (got.size() < text.size()) {
+                    EXPECT_TRUE(client->has_buffered_input()) << "rest of the record waits";
+                }
+            }
+        }
+        return got;
+    }
+};
+
+class TlsSessions : public ::testing::Test {
+  protected:
+    void SetUp() override {
+        if (!tls_available()) {
+            GTEST_SKIP() << "library built without TLS";
+        }
+        std::string error;
+        ASSERT_EQ(create_tls_context(TlsRole::Client, settings("client"), client_ctx_, error),
+                  IEC104_OK)
+            << error;
+        ASSERT_EQ(create_tls_context(TlsRole::Server, settings("server"), server_ctx_, error),
+                  IEC104_OK)
+            << error;
+    }
+
+    /** @brief One connection to @p name; true if it resumed an earlier session. */
+    bool resumed(const std::string& name) {
+        Pair p;
+        EXPECT_TRUE(p.open(*client_ctx_, *server_ctx_, name)) << name;
+        EXPECT_EQ(p.transfer("hello"), "hello"); // also takes the TLS 1.3 session ticket
+        const bool r = p.client->info().resumed;
+        // Orderly end (close_notify), as the link does it: otherwise OpenSSL
+        // marks the session as not resumable.
+        p.client->shutdown();
+        p.server->shutdown();
+        return r;
+    }
+
+    std::shared_ptr<TlsContext> client_ctx_;
+    std::shared_ptr<TlsContext> server_ctx_;
+};
+
+} // namespace
+
+// Rule (review of 1.1.0): resumption skips the check of certificate and name,
+// so a session is offered only to the host it was made with. The certificate
+// of the test server names both 127.0.0.1 and localhost.
+TEST_F(TlsSessions, ResumedOnlyForTheSameHost) {
+    EXPECT_FALSE(resumed("127.0.0.1"));
+    EXPECT_TRUE(resumed("127.0.0.1"));
+    EXPECT_FALSE(resumed("localhost")) << "session of 127.0.0.1 offered to another host";
+    EXPECT_TRUE(resumed("localhost"));
+}
+
+// Rule (review of 1.1.0): data decrypted but not yet read stays inside the
+// TLS session, where poll() does not see it; has_buffered_input() reports it,
+// so that the link reads on after back-pressure.
+TEST_F(TlsSessions, BufferedInputIsReported) {
+    Pair p;
+    ASSERT_TRUE(p.open(*client_ctx_, *server_ctx_, "127.0.0.1"));
+    EXPECT_FALSE(p.client->has_buffered_input());
+    EXPECT_EQ(p.transfer(std::string(40, 'x'), 6), std::string(40, 'x')); // 6 octets at a time
+    EXPECT_FALSE(p.client->has_buffered_input());
+}

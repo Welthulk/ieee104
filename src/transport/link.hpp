@@ -181,6 +181,8 @@ class Link {
     iec104_status io_write(const std::uint8_t* data, std::size_t size, std::size_t& n) noexcept;
     [[nodiscard]] LinkCloseReason io_failure(iec104_status st) const noexcept;
     void read_input(apci::TimeMs now, LinkSink& sink) noexcept;
+    void read_buffered_tls(apci::TimeMs now, LinkSink& sink) noexcept;
+    void tls_renewal(apci::TimeMs now, LinkSink& sink) noexcept;
     void dispatch_events(LinkSink& sink) noexcept;
     void flush_output() noexcept;
     void finish(LinkCloseReason reason, LinkSink& sink) noexcept;
