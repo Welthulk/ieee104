@@ -372,6 +372,12 @@ if(IEC104_BUILD_TESTS AND BUILD_SHARED_LIBS)
         add_test(NAME Julia.GuiKey
             COMMAND ${PROJECT_SOURCE_DIR}/tests/gui/test_key.sh $<TARGET_FILE:iec104>)
         set_tests_properties(Julia.GuiKey PROPERTIES TIMEOUT 300 ENVIRONMENT "${_gui_env}")
+        # TLS between station and control station of the GUI, as in docs/13_TLS_ausprobieren.md.
+        if(IEC104_TLS)
+            add_test(NAME Julia.GuiTls
+                COMMAND ${PROJECT_SOURCE_DIR}/tests/gui/test_tls.sh $<TARGET_FILE:iec104>)
+            set_tests_properties(Julia.GuiTls PROPERTIES TIMEOUT 300 ENVIRONMENT "${_gui_env}")
+        endif()
         # The page script itself, run by gjs (GNOME JavaScript) against a running GUI.
         find_program(IEC104_GJS gjs)
         if(IEC104_GJS)

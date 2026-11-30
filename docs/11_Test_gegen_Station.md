@@ -21,7 +21,7 @@ Der Prüfstand ist die Leitstelle der Test-GUI. Mit ihm liest man Werte einer St
 | Adresse | IP-Adresse, Port (Standard 2404, mit TLS 19998) | Prüfstand: Adresse, Port |
 | Station | gemeinsame Adresse (CA), ggf. mehrere | Prüfstand: Station (CA) |
 | Zulassung | welche IP-Adressen als Leitstelle zugelassen sind; ob schon eine andere Leitstelle verbunden ist | – |
-| TLS | ja oder nein; wenn ja: CA, eigenes Zertifikat und Schlüssel, Name der Station im Zertifikat | Prüfstand: „Timer, Fenster, Befehle, TLS“ aufklappen: CA (PEM), Zertifikat, Schlüssel, Name der Gegenstelle |
+| TLS | ja oder nein; wenn ja: CA, eigenes Zertifikat und Schlüssel, Name der Station im Zertifikat | Prüfstand: „Timer, Fenster, Befehle, TLS“ aufklappen: CA (PEM), Zertifikat, Schlüssel, Name der Gegenstelle; vorher üben: `docs/13_TLS_ausprobieren.md` |
 | Timer | weichen t0–t3, k, w vom Standard ab? | ebenda |
 | Meldungen | Liste der Datenpunkte: IOA, Typ, Bedeutung | Werteliste |
 | Befehle | IOA, Typ, Werte (z. B. Doppelbefehl 1 = aus, 2 = ein), direkt oder Select dann Execute, QU, Rückmelde-IOA | Werteliste, Befehl |

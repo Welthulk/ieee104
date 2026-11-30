@@ -157,3 +157,7 @@ Wichtig: ✎ in einer Zeile kopiert die Werte nur in die **Eingabezeile über de
 | K7 | In der Tabelle ablesen, welcher Weg führt (Weg 1 = Station A, Weg 2 = Station B). Reiter „Station“: „Wertänderung an“ = nur die Station des **anderen** Wegs; bei IOA 100 „+1“ | Prozessabbild im Prüfstand: IOA 100 unverändert | Der neue Wert kam nur über den mitlaufenden Weg und liegt in dessen Puffer | |
 | K7b | innerhalb von 8 s: Prüfstand, den führenden Weg „trennen“ | Umschaltung mit „nachgeliefert“ ≥ 1; IOA 100 zeigt den neuen Wert, danach Generalabfrage | Der Puffer reicht t1 + t3 + 5 s = 8 s zurück. Dauert es länger, fällt der Wert aus dem Puffer („verloren“ zählt hoch) und kommt über die Generalabfrage | |
 | K8 | „Anhalten“, „Wertänderung an“ = beide | Zeile „angehalten: … fehlend 0 …“ | – | |
+
+## L. TLS
+
+Eigener Durchgang mit Test-Zertifikaten, Gegenprobe und Fehlertabelle: `docs/13_TLS_ausprobieren.md` (etwa 15 Minuten).

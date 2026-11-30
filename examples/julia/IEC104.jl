@@ -16,7 +16,7 @@ module IEC104
 export LinkConfig, IecTime, Object, AsduInfo, Callbacks, Iec104Error, TlsConfig
 export version, tls_available, check, type_name, decode_asdu, client_set_options
 export server_create, server_listen, server_port, server_add_point, server_update,
-       server_poll, server_destroy
+       server_poll, server_destroy, server_set_tls
 export client_create, client_connect, client_start, client_stop, client_poll,
        client_interrogation, client_destroy, client_close, client_state,
        client_counter_interrogation, client_clock_sync, client_send_command,
@@ -275,6 +275,10 @@ end
 # Default 127.0.0.1: a station that other computers can reach needs the address explicitly.
 server_listen(s, port::Integer; address = "127.0.0.1") =
     check(ccall((:iec104_server_listen, LIB), Cint, (Ptr{Cvoid}, Cstring, UInt16), s, address, port))
+"TLS for the next listen; nothing = plain TCP."
+server_set_tls(s, tls::Union{TlsConfig,Nothing}) =
+    GC.@preserve tls check(ccall((:iec104_server_set_tls, LIB), Cint, (Ptr{Cvoid}, Ptr{Cvoid}), s,
+                tls === nothing ? C_NULL : pointer_from_objref(tls)))
 server_port(s) = Int(ccall((:iec104_server_port, LIB), UInt16, (Ptr{Cvoid},), s))
 server_add_point(s, station::Integer, o::Object, groups::Integer = 1) =
     check(ccall((:iec104_server_add_point, LIB), Cint, (Ptr{Cvoid}, UInt16, Ref{Object}, UInt16),
@@ -334,7 +338,7 @@ client_select_execute(c, station::Integer, o::Object) =
                 c, station, o))
 "TLS for the next connect; nothing = plain TCP."
 client_set_tls(c, tls::Union{TlsConfig,Nothing}) =
-    check(ccall((:iec104_client_set_tls, LIB), Cint, (Ptr{Cvoid}, Ptr{Cvoid}), c,
+    GC.@preserve tls check(ccall((:iec104_client_set_tls, LIB), Cint, (Ptr{Cvoid}, Ptr{Cvoid}), c,
                 tls === nothing ? C_NULL : pointer_from_objref(tls)))
 "Time limits for commands (iec104_client_options); @p expect_termination false for peers without ACTTERM."
 function client_set_options(c; confirmation_ms::Integer = 10000, termination_ms::Integer = 10000,

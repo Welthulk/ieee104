@@ -183,11 +183,13 @@ julia julia/gui/iec104_gui.jl [port] [adresse] [lib60870]   # im Binärpaket; im
 
 Dann im Browser `http://localhost:8080` öffnen. Kommt unter WSL der Windows-Browser nicht an `localhost` heran: `bash gui.sh 8080 0.0.0.0` (Binärpaket) und die angezeigte Adresse der WSL öffnen.
 
+Lauscht die GUI nicht nur auf 127.0.0.1 (z. B. `0.0.0.0`), verlangt sie einen Zugangsschlüssel: Die Startzeile zeigt die Adresse mit `?k=<schlüssel>`, nur damit öffnet sich die Seite. Der Schlüssel ist bei jedem Start neu; einen festen setzt die Umgebungsvariable `IEC104_GUI_KEY`. Wer die Adresse mit Schlüssel hat, kann über die GUI Befehle senden – nicht weitergeben.
+
 | Bereich | Funktionen |
 | --- | --- |
 | Leitstelle | Verbinden (Adresse, Port, Station, Timer, k, w, tolerant, TLS mit CA, Zertifikat, Schlüssel, Name; Zeitlimits der Befehle, mit oder ohne ACTTERM), auf Wunsch gleich STARTDT und Generalabfrage; STARTDT, STOPDT, Trennen; Generalabfrage (Station, Gruppe 1–16), Zählerabfrage (Gruppe, Einfrieren, Rücksetzen), Lesebefehl, Uhrzeit |
 | Befehle | Typen 45–50 und 58–63 mit QU/QL: direkt, Select dann Execute, nur Select, nur Execute; Tabelle mit Ergebnis und Laufzeiten |
-| Station | Starten auf Port/Station, Datenpunkte anlegen (Typen 1, 3, 5, 9, 11, 13, 15), Wert ändern und spontan senden (+1 für schnelle Tests), Befehle annehmen oder ablehnen, Verbindungen |
+| Station | Starten auf Port/Station, auf Wunsch mit TLS (CA, Zertifikat, Schlüssel, Sperrliste; `docs/13_TLS_ausprobieren.md`), Datenpunkte anlegen (Typen 1, 3, 5, 9, 11, 13, 15), Wert ändern und spontan senden (+1 für schnelle Tests), Befehle annehmen oder ablehnen, Verbindungen |
 | Gegenstelle lib60870 | ein Leitstellen-Beispiel von lib60870 gegen die eigene Station starten und beenden (Abschnitt 7.1) |
 | Selbsttest | prüft die Library mit eigener Station und Leitstelle (Abschnitt 7.2) |
 | Telegramme und Ereignisse | Zustände, Abfragen und Befehle an die Station, Befehlsergebnisse, TLS-Ereignisse, Fehler (rot) und Warnungen (braun) der Library, Ausgabe von lib60870; jeder gesendete und empfangene Rahmen dekodiert und erklärt (Abschnitt 7.3) |

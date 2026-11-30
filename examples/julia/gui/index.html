@@ -246,10 +246,22 @@ Test GUI of the IEC 104 library; served by iec104_gui.jl.
     <label>Port<input id="sport" class="s" value="2404"></label>
     <label>Station (CA)<input id="sstation" class="s" value="1"></label>
     <label>Port Station B<input id="sportb" class="s" placeholder="–"></label>
-    <label>&nbsp;<button class="main" onclick="act('server/listen', {port: v('sport'), station: v('sstation'), port_b: v('sportb')})">Starten</button></label>
+    <label>&nbsp;<button class="main" onclick="act('server/listen', {port: v('sport'), station: v('sstation'), port_b: v('sportb'),
+      tls: checked('stls'), ca: v('sca'), cert: v('scert'), key: v('skey'), crl: v('scrl')})">Starten</button></label>
     <label>&nbsp;<button onclick="act('server/stop')">Beenden</button></label>
     <label>Befehle annehmen<input id="accept" type="checkbox" checked onchange="act('server/accept', {on: this.checked ? 1 : 0})"></label>
   </div>
+  <details><summary>TLS der Station</summary>
+    <div class="row">
+      <label>TLS<input id="stls" type="checkbox"></label>
+      <label>CA (PEM)<input id="sca" class="l"></label>
+      <label>Zertifikat<input id="scert" class="l"></label>
+      <label>Schlüssel<input id="skey" class="l"></label>
+      <label>Sperrliste (optional)<input id="scrl" class="l"></label>
+    </div>
+    <p class="hint">Wirkt beim nächsten Starten, nur für Station A. Mit TLS Port 19998 eintragen.
+      Die Station verlangt ein Zertifikat der Leitstelle von derselben CA. Anleitung: docs/13_TLS_ausprobieren.md.</p>
+  </details>
   <div class="row">
     <label>Datenpunkt<select id="ptype" onchange="ranges()"></select></label>
     <label title="Informationsobjektadresse: Nummer des Datenpunkts in der Station">IOA (Adresse des Punkts)<input id="pioa" class="m" value="100" oninput="pioaTouched = true"></label>

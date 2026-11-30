@@ -114,7 +114,7 @@ Die Teststation beantwortet die Generalabfrage für diesen Punkt mit Typ 3 (ohne
 | APCI | Steuerteil der APDU, 6 Byte | bestimmt das Rahmenformat |
 | ASDU | Nutzdaten: Typkennung, VSQ, Ursache, CA, Objekte mit IOA, Wert, Qualität, Zeitmarke | höchstens 249 Byte; mehrere Objekte desselben Typs in einer ASDU möglich |
 | tolerant | lässt bekannte Abweichungen einer Gegenstelle zu | Standard ist strikt; GUI-Haken „tolerant“ |
-| TLS | Verschlüsselung und gegenseitige Anmeldung mit Zertifikaten nach IEC 62351-3 | Port 19998; GUI-Felder CA (PEM), Zertifikat, Schlüssel, Name der Gegenstelle |
+| TLS | Verschlüsselung und gegenseitige Anmeldung mit Zertifikaten nach IEC 62351-3 | Port 19998; GUI-Felder CA (PEM), Zertifikat, Schlüssel, Name der Gegenstelle; ausprobieren: `docs/13_TLS_ausprobieren.md` |
 | Redundanzgruppe | mehrere Verbindungen einer Leitstelle zur Station; genau eine überträgt (STARTDT), die anderen stehen in STOPDT bereit | Umschalten: STOPDT auf der alten, STARTDT auf der neuen Verbindung |
 | Kanalredundanz | anderes Wort für die Redundanzgruppe: mehrere Verbindungen zu **einer** Station, eine gestartet | Verfahren der Norm (Abschnitt 10); `docs/06_Anleitung.md`, Abschnitt 6 |
 | Wegeredundanz | Leitstelle mit Verbindungen zu **mehreren** Stationen mit demselben Prozess, alle gestartet; verwendet wird nur einer | kein Verfahren der Norm; `docs/05_Normfragen_und_Festlegungen.md`, E11 |

@@ -337,6 +337,8 @@ iec104_client_connect_paths(client, cfg.paths, cfg.path_count, &cfg.path_options
 
 IEC 104 selbst ist ungeschützt. Mit TLS nach IEC 62351-3 laufen dieselben APDUs verschlüsselt und beide Seiten weisen sich mit Zertifikat aus. Standardport mit TLS: 19998 (`IEC104_DEFAULT_TLS_PORT`).
 
+Zum Ausprobieren ohne eigenes Programm: `docs/13_TLS_ausprobieren.md` (Test-GUI, Test-Zertifikate, Gegenprobe).
+
 ```c
 iec104_tls_config tls;
 iec104_tls_config_init(&tls);                       /* Profil N12: TLS 1.2/1.3, gegenseitige Prüfung */

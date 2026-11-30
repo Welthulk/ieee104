@@ -460,6 +460,15 @@ end
 q_int(p, k, d) = (x = tryparse(Int, get(p, k, "")); x === nothing ? d : x)
 p_str(p, k) = get(p, k, "")
 
+"TLS field of the page: files with ~ for the home folder (the name of the peer stays as typed)."
+function tls_path(p, k, f)
+    text = String(strip(p_str(p, k)))
+    f === :peer_name && return text
+    path = expanduser(text)
+    isfile(path) || throw(ArgumentError("TLS: Datei „$(text)“ nicht gefunden"))
+    return path
+end
+
 function gui_client_connect(p)
     # Check everything first: a wrong entry must not cut the running connection.
     tls = get(p, "tls", "") == "1"
@@ -511,7 +520,7 @@ function gui_client_connect(p)
         t = TlsConfig()
         for (k, f) in (("ca", :ca_file), ("cert", :certificate_file), ("key", :private_key_file),
                        ("peer", :peer_name))
-            isempty(p_str(p, k)) || settext!(t, f, p_str(p, k))
+            isempty(strip(p_str(p, k))) || settext!(t, f, tls_path(p, k, f))
         end
         client_set_tls(GUI.client, t)
     end
@@ -726,6 +735,15 @@ function gui_server_listen(p)
                                     " – erlaubt: $(range_text(o.type))"))
             end
         end
+        if get(p, "tls", "") == "1"
+            # Station A only; station B (path 2) stays plain TCP.
+            t = TlsConfig()
+            for (k, f) in (("ca", :ca_file), ("cert", :certificate_file), ("key", :private_key_file),
+                           ("crl", :crl_file))
+                isempty(strip(p_str(p, k))) || settext!(t, f, tls_path(p, k, f))
+            end
+            server_set_tls(GUI.server, t)
+        end
         # Same address as the GUI: 127.0.0.1 unless the GUI was started on another one.
         IEC104.server_listen(GUI.server, port; address = GUI_ADDRESS[])
     catch
@@ -734,7 +752,7 @@ function gui_server_listen(p)
         rethrow()
     end
     note("Station" * (two ? " A" : "") * ": lauscht auf $(GUI_ADDRESS[]):$(server_port(GUI.server)), " *
-         "gemeinsame Adresse $(GUI.server_station)")
+         "gemeinsame Adresse $(GUI.server_station)" * (get(p, "tls", "") == "1" ? " (TLS)" : ""))
     if two
         try
             station_b_start(port_b)
